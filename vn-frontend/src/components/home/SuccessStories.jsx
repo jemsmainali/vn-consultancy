@@ -86,11 +86,10 @@ export default function SuccessStories() {
       return { kind: 'student', id: photo.id, name, detail, country: match[1] === 'usa' ? 'the USA' : 'Australia', src: `/images/stories/${photo.id}.jpg`, posterIndex: index }
     }
     const all = posters.map(toItem)
-    return [
-      ...siteContent.home.successStories.filter(complete).map((story) => ({ kind: 'story', id: `story-${story.name}`, story })),
-      ...all.filter((item) => item.kind === 'student'),
-      ...all.filter((item) => item.kind === 'poster'),
-    ]
+    const written = siteContent.home.successStories.filter(complete).map((story) => ({ kind: 'story', id: `story-${story.name}`, story }))
+    const students = all.filter((item) => item.kind === 'student')
+    // Compact round-photo cards only; the full poster set stays in the gallery. Posters are the fallback if there are none.
+    return written.length || students.length ? [...written, ...students] : all
   }, [posters])
 
   const [perView, setPerView] = useState(perViewNow)
