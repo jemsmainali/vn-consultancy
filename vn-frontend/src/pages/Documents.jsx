@@ -5,6 +5,7 @@ import { useAuth } from '../auth'
 import { Card, Input, Select, Btn, Err, Field, Icon, PageHeader, StatusBadge, EmptyState, Pagination, Avatar } from '../ui'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import ListSkeleton from '../components/ui/ListSkeleton'
+import '../trust.css'
 
 const STATUS_TONE = {
   pending: 'gold',
@@ -128,6 +129,21 @@ export default function Documents() {
         onChange={onReplaceFileChosen}
         className="hidden"
       />
+
+      {!staff && !firstLoad && (() => {
+        const reviewed = docs.filter((d) => d.status === 'reviewed').length
+        const steps = [
+          { done: true, title: 'Account verified', text: 'Your email is confirmed.' },
+          { done: total > 0, title: 'Documents sent', text: total > 0 ? `${total} document${total === 1 ? '' : 's'} sent to VN Group.` : 'Send your first document below.' },
+          { done: reviewed > 0, title: 'Reviewed by VN Group', text: reviewed > 0 ? (total <= pageSize ? `${reviewed} of ${total} reviewed.` : 'At least one document reviewed.') : 'Waiting for the VN Group team to review.' },
+        ]
+        return <Card>
+          <h2 className="ui-section-title">Your document progress</h2>
+          <ol className="doc-progress" aria-label="Document progress">
+            {steps.map((step) => <li key={step.title} className={step.done ? 'is-done' : ''}><strong>{step.title}</strong><span>{step.text}</span></li>)}
+          </ol>
+        </Card>
+      })()}
 
       {!staff && (
         <Card>

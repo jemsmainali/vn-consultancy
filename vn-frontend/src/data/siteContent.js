@@ -124,6 +124,8 @@ export const siteContent = {
     logo: siteImages.logo,
     lightLogo: siteImages.lightLogo,
     foundedYear: 2012,
+    // Shown as a "Registered company" strip on the home page once both values are real.
+    registration: { authority: 'TODO_REPLACE', number: 'TODO_REPLACE' },
   },
   navigation: {
     about: [
