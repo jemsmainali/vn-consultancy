@@ -8,6 +8,7 @@ from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator
 from app.models.user import UserRole
 
 NID_PATTERN = re.compile(r"^\d{10}$")
+NOMINEE_PHONE_PATTERN = re.compile(r"^\+?\d{7,15}$")
 BANK_ACCOUNT_NUMBER_MIN_LENGTH = 8
 BANK_ACCOUNT_NUMBER_MAX_LENGTH = 24
 ROLES_REQUIRING_BANK_DETAILS = frozenset({UserRole.other})
@@ -23,6 +24,8 @@ class UserCreate(BaseModel):
     bank_name: Optional[str] = Field(default=None, validate_default=True)
     bank_account_number: Optional[str] = Field(default=None, validate_default=True)
     bank_nominee_name: Optional[str] = Field(default=None, validate_default=True)
+    bank_nominee_phone: Optional[str] = Field(default=None, validate_default=True)
+    referred_by: Optional[str] = Field(default=None, max_length=150)
 
     national_id: Optional[str] = Field(
         default=None,
@@ -92,6 +95,26 @@ class UserCreate(BaseModel):
         if not BANK_ACCOUNT_NUMBER_MIN_LENGTH <= len(number) <= BANK_ACCOUNT_NUMBER_MAX_LENGTH:
             raise ValueError(f"Bank account number must be {BANK_ACCOUNT_NUMBER_MIN_LENGTH} to {BANK_ACCOUNT_NUMBER_MAX_LENGTH} digits.")
         return number
+
+    @field_validator("bank_nominee_phone", mode="before")
+    @classmethod
+    def validate_nominee_phone(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if info.data.get("role", UserRole.student) not in ROLES_REQUIRING_BANK_DETAILS:
+            return None
+        if value is None or not str(value).strip():
+            raise ValueError("Nominee phone number is required.")
+        phone = re.sub(r"[ -]", "", str(value).strip())
+        if not NOMINEE_PHONE_PATTERN.match(phone):
+            raise ValueError("Enter a valid phone number (7 to 15 digits, optionally starting with +).")
+        return phone
+
+    @field_validator("referred_by", mode="before")
+    @classmethod
+    def clean_referred_by(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(str(value).split())
+        return cleaned or None
 
     @field_validator("national_id")
     @classmethod
@@ -193,6 +216,7 @@ class StaffUserOut(BaseModel):
     role: UserRole
     is_active: bool
     is_approved: bool
+    has_id_photos: bool = False
     created_at: datetime
 
     class Config:
