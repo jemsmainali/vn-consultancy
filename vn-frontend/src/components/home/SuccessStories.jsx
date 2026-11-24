@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { siteContentReady } from '../../data/siteContent'
 import { siteContent } from '../../data/siteContent'
-import { galleryPhotos, galleryTagFor } from '../../data/galleryPhotos'
+import { API_BASE } from '../../api'
+import { fromManagedItem, galleryPhotos, galleryTagFor } from '../../data/galleryPhotos'
 import PhotoLightbox from '../ui/PhotoLightbox'
 import ScrollReveal from '../../ScrollReveal'
 import CountUp from './CountUp'
@@ -23,14 +24,24 @@ function StoryCard({ story }) {
 
 // Real visa-granted posters from the gallery, as an auto-scrolling showcase. Click a poster to enlarge it.
 function VisaShowcase() {
-  const posters = useMemo(() => galleryPhotos.filter((photo) => photo.category === 'visa'), [])
+  // Success stories staff mark (with the student's permission) in Gallery admin come first, then the visa posters.
+  const [managed, setManaged] = useState([])
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(`${API_BASE}/gallery?success_story=true`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((items) => setManaged(Array.isArray(items) ? items.map((item) => fromManagedItem(item, API_BASE)) : []))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+  const posters = useMemo(() => [...managed, ...galleryPhotos.filter((photo) => photo.category === 'visa')], [managed])
   const [open, setOpen] = useState(-1)
   if (!posters.length) return null
   const move = (step) => setOpen((index) => (index + step + posters.length) % posters.length)
   const card = (photo, index, hidden) => <li key={`${hidden ? 'copy-' : ''}${photo.id}`} className="visa-card" aria-hidden={hidden || undefined}>
     <button type="button" tabIndex={hidden ? -1 : 0} onClick={() => setOpen(index)} aria-label={`Enlarge: ${photo.caption}`}>
       <img src={photo.thumbSrc} alt={hidden ? '' : photo.alt} width="240" height="300" loading="lazy" decoding="async" />
-      <span className="visa-card-tag">{galleryTagFor(photo)}</span>
+      {galleryTagFor(photo) && <span className="visa-card-tag">{galleryTagFor(photo)}</span>}
     </button>
   </li>
   return <>
