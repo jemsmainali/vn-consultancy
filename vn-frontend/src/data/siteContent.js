@@ -190,6 +190,10 @@ export const siteContent = {
       { id: 'test-prep', title: 'IELTS/PTE Preparation', description: 'Which English test your universities and visa accept, the scores to aim for, and how to plan your preparation.', linkLabel: 'Read English test FAQs', to: '/faqs', image: siteImages.serviceExam },
       { id: 'pre-departure', title: 'Pre-departure Guidance', description: 'A practical briefing before you fly: travel documents, accommodation, money, packing and your first weeks abroad.', linkLabel: 'See the full process', to: '/journey', image: siteImages.serviceLuggage },
     ],
+    // Written student stories. Add one only with the student's permission, their own words and their own photo.
+    // Shown first in the Success stories carousel once every field is filled and permitted is true:
+    // { name: 'First Last', university: 'University name', country: 'Australia', quote: 'One to three short sentences, in the student's words.',
+    //   photo: { src: '/images/stories/first-last.jpg', alt: 'First Last smiling at campus' }, permitted: true },
     successStories: [],
     partnerLogos: [],
     // "Partner visits and official meetings". Shown newest first by `date` ('YYYY-MM'); undated items follow
