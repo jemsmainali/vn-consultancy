@@ -1,0 +1,38 @@
+/* Trust, safety and polish additions. Brand: navy #102544, gold #C9A45C, bg #F6F8FC. */
+.trust-icon { width: 28px; height: 28px; flex: none; color: #9d7b43; }
+
+.trust-strip { border-bottom: 1px solid #e3e8f0; background: #fff; }
+.trust-strip-inner { display: flex; align-items: center; justify-content: center; gap: 12px; padding-block: 14px; color: #102544; font-size: 14px; text-align: center; }
+.trust-strip-inner p { margin: 0; }
+
+.trust-safety-section { padding-block: 56px; }
+.trust-safety { display: flex; gap: 20px; align-items: flex-start; padding: 28px 30px; border: 1px solid #e3d6b8; border-left: 4px solid #c9a45c; border-radius: 12px; background: #fffdf7; color: #202938; }
+.trust-safety .trust-icon { width: 36px; height: 36px; margin-top: 4px; }
+.trust-safety h2 { margin: 4px 0 10px; color: #102544; font-size: clamp(20px, 2.4vw, 26px); }
+.trust-safety p { margin: 0 0 8px; line-height: 1.65; }
+.trust-safety-ne { color: #3b475a; }
+.trust-safety ul { margin: 12px 0 0; padding-left: 18px; line-height: 1.7; }
+.trust-safety a { color: #102544; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+
+.trust-visit { display: grid; gap: 14px; justify-items: center; text-align: center; color: #202938; }
+.trust-visit p { display: flex; align-items: center; gap: 10px; margin: 0; }
+
+@media (max-width: 760px) { .trust-safety { flex-direction: column; padding: 22px 20px; } }
+
+/* Document progress in the portal: built only from the student's real document statuses. */
+.doc-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.doc-progress li { position: relative; display: grid; gap: 4px; padding: 6px 12px 6px 44px; color: #5a6578; font-size: 14px; }
+.doc-progress li::before { position: absolute; top: 4px; left: 0; display: grid; width: 30px; height: 30px; place-items: center; border: 2px solid #c8d0dd; border-radius: 50%; background: #fff; color: #5a6578; font-size: 13px; font-weight: 700; counter-increment: step; content: counter(step); }
+.doc-progress li.is-done::before { border-color: #c9a45c; background: #c9a45c; color: #102544; content: "\2713"; }
+.doc-progress li.is-done { color: #102544; }
+.doc-progress strong { color: #102544; font-size: 14px; }
+@media (max-width: 700px) { .doc-progress { grid-template-columns: 1fr; gap: 12px; } }
+
+.trust-open { font-weight: 650; }
+.trust-open-dot { width: 10px; height: 10px; border-radius: 50%; background: #9aa5b5; }
+.trust-open.is-open { color: #16834b; }
+.trust-open.is-open .trust-open-dot { background: #16834b; box-shadow: 0 0 0 0 #16834b66; animation: trust-pulse 2s infinite; }
+.trust-open.is-closed { color: #a23b3b; }
+.trust-open.is-closed .trust-open-dot { background: #a23b3b; }
+@keyframes trust-pulse { 70% { box-shadow: 0 0 0 9px #16834b00; } 100% { box-shadow: 0 0 0 0 #16834b00; } }
+@media (prefers-reduced-motion: reduce) { .trust-open.is-open .trust-open-dot { animation: none; } }

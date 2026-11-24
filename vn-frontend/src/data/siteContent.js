@@ -124,6 +124,8 @@ export const siteContent = {
     logo: siteImages.logo,
     lightLogo: siteImages.lightLogo,
     foundedYear: 2012,
+    // Shown as a "Registered company" strip on the home page once both values are real.
+    registration: { name: 'VN Group of Companies', authority: 'TODO_REPLACE', number: 'TODO_REPLACE' },
   },
   navigation: {
     about: [
@@ -188,6 +190,10 @@ export const siteContent = {
       { id: 'test-prep', title: 'IELTS/PTE Preparation', description: 'Which English test your universities and visa accept, the scores to aim for, and how to plan your preparation.', linkLabel: 'Read English test FAQs', to: '/faqs', image: siteImages.serviceExam },
       { id: 'pre-departure', title: 'Pre-departure Guidance', description: 'A practical briefing before you fly: travel documents, accommodation, money, packing and your first weeks abroad.', linkLabel: 'See the full process', to: '/journey', image: siteImages.serviceLuggage },
     ],
+    // Written student stories. Add one only with the student's permission, their own words and their own photo.
+    // Shown first in the Success stories carousel once every field is filled and permitted is true:
+    // { name: 'First Last', university: 'University name', country: 'Australia', quote: 'One to three short sentences, in the student's words.',
+    //   photo: { src: '/images/stories/first-last.jpg', alt: 'First Last smiling at campus' }, permitted: true },
     successStories: [],
     partnerLogos: [],
     // "Partner visits and official meetings". Shown newest first by `date` ('YYYY-MM'); undated items follow
@@ -241,9 +247,12 @@ export const siteContent = {
     signInHelpMessage: 'Hello VN Group, I need help signing in.',
     phone: '+9779851066164',
     email: 'vngroup.edu@gmail.com',
-    address: 'TODO_REPLACE',
-    officeHours: 'TODO_REPLACE',
-    mapEmbedUrl: 'TODO_REPLACE',
+    address: 'Dilibazar, Kathmandu',
+    officeHours: 'Sunday to Friday, 9:00 AM – 4:00 PM · Saturday closed',
+    // Used for the live "Open now" label. Days are 0 = Sunday … 6 = Saturday; times are Nepal time.
+    openingHours: { timeZone: 'Asia/Kathmandu', openDays: [0, 1, 2, 3, 4, 5], opens: '09:00', closes: '16:00' },
+    // Opened by "Get directions" (footer and Visit us). Google Maps share link for the office.
+    mapEmbedUrl: 'https://maps.app.goo.gl/L2Px1wv5jnHHsMJg8',
     mapTitle: 'VN Group office location',
     // `kind` picks the footer logo. A url left as TODO_REPLACE is hidden until it is filled in.
     socials: [

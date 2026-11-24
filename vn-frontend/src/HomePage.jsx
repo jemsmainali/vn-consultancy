@@ -13,10 +13,12 @@ import Counsellors from './components/home/Counsellors'
 import FAQ from './components/home/FAQ'
 import JourneyGallery from './components/home/JourneyGallery'
 import CountUp from './components/home/CountUp'
+import { RegisteredStrip, SafetyNotice, VisitUs } from './components/home/TrustSections'
 import CountryFlag from './components/CountryFlag'
 import { destinationByName, destinationPath } from './data/destinations/registry'
 import { gsap } from './components/home/sectionMotion'
 import './home-hero.css'
+import './trust.css'
 
 const hero = siteContent.home.hero
 const foundedYear = siteContent.brand.foundedYear
@@ -121,6 +123,7 @@ function HomeAbout() {
 export default function HomePage() {
   return <div className="home-page data-home-page" id="top">
     <HomeHero />
+    <RegisteredStrip />
     <HomeAbout />
     <DestinationCards />
     <Services />
@@ -130,6 +133,8 @@ export default function HomePage() {
     <JourneyGallery />
     <Counsellors />
     <FAQ />
+    <SafetyNotice />
+    <VisitUs />
     <EnquirySection />
   </div>
 }
