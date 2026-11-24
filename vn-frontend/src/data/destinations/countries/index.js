@@ -9,8 +9,9 @@ import ireland from './ireland'
 import france from './france'
 import japan from './japan'
 import southKorea from './south-korea'
+import india from './india'
 
-const content = [australia, unitedStates, unitedKingdom, canada, newZealand, germany, ireland, france, japan, southKorea]
+const content = [australia, unitedStates, unitedKingdom, canada, newZealand, germany, ireland, france, japan, southKorea, india]
 const bySlug = Object.fromEntries(content.map((item) => [item.slug, item]))
 
 // Registry entry (name, flag, image) merged with the full researched content.

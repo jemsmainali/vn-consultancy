@@ -106,6 +106,7 @@ const countries = [
   { name: 'Japan', code: 'jp' },
   { name: 'South Korea', code: 'kr' },
   { name: 'New Zealand', code: 'nz' },
+  { name: 'India', code: 'in' },
 ].map((country) => ({
   ...country,
   image: country.name === 'Australia' ? siteImages.australia : null,
@@ -152,7 +153,7 @@ export const siteContent = {
       eyebrow: 'years of trusted guidance',
       title: 'Think of study abroad,',
       emphasis: 'choose VN Group.',
-      rotatingCountries: ['Australia', 'United States', 'United Kingdom', 'Canada', 'Japan', 'South Korea'],
+      rotatingCountries: ['Australia', 'Japan', 'United Kingdom', 'India', 'United States', 'Canada', 'South Korea'],
       description: 'Discover global opportunities. Build your future with VN Group.',
       primaryLabel: 'Free Counselling',
       secondaryLabel: 'Explore Destinations',

@@ -98,6 +98,14 @@ export const destinations = [
     lifestyle: 'Vibrant cities, fast subways and four distinct seasons.',
     image: commonsImage('south-korea', [1200, 800], 'Gyeonghoeru pavilion at Gyeongbokgung Palace, Seoul', { author: 'Frank Schulenburg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0', page: 'https://commons.wikimedia.org/wiki/File:Gyeonghoeru_(Royal_Banquet_Hall)_at_Gyeongbokgung_Palace,_Seoul.jpg' }),
   },
+  {
+    slug: 'india', name: 'India', code: 'in', currency: 'INR',
+    intro: 'A neighbouring country with a huge choice of universities, plus Government of India scholarships offered to Nepali students every year.',
+    highlights: ['Government of India scholarships for Nepali students', 'Wide range of universities, colleges and professional courses', 'Close to home, with many courses taught in English'],
+    studyAreas: ['Engineering and technology', 'Medicine and allied health', 'Business and management', 'Agriculture and pharmacy'],
+    lifestyle: 'Large, varied cities, a very wide choice of food and languages, and a hot climate in much of the country.',
+    image: commonsImage('india', [1280, 851], 'The Taj Mahal in Agra, India', { author: 'Philip Nalangan', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0', page: 'https://commons.wikimedia.org/wiki/File:Taj_Mahal_Agra_India_2025_04.jpg' }),
+  },
 ]
 
 export const destinationBySlug = (slug) => destinations.find((item) => item.slug === slug)

@@ -77,7 +77,7 @@ class DestinationGuideApiTests(unittest.TestCase):
 
     def test_guide_files_cover_all_destinations(self):
         self.assertEqual(set(load_guides()), set(DESTINATION_SLUGS))
-        self.assertEqual(len(DESTINATION_SLUGS), 10)
+        self.assertEqual(len(DESTINATION_SLUGS), 11)
 
     def test_anonymous_gets_401_on_full_guides(self):
         for slug in [*DESTINATION_SLUGS, "not-a-country"]:

@@ -44,9 +44,11 @@ const compareRows = [
   { label: 'Student visa', value: (c) => c.visa.name },
   { label: 'Typical bachelor’s tuition (per year, estimate)', value: (c) => {
     const row = c.costs.tuition.find((item) => /bachelor|licence/i.test(item.label)) || c.costs.tuition[0]
+    if (!row) return 'Being verified'
     return <>{formatRange(row.range, c.currency)}<small>{formatNprRange(row.range, c.currency)}</small></>
   } },
   { label: 'Monthly living costs (estimate)', value: (c) => {
+    if (!c.costs.living.length) return 'Being verified'
     const range = [sum(c.costs.living, 0), sum(c.costs.living, 1)]
     return <>{formatRange(range, c.currency)}<small>{formatNprRange(range, c.currency)}</small></>
   } },
@@ -100,7 +102,7 @@ export function DestinationsHub() {
       <div className="data-container">
         <p className="data-eyebrow">Study destinations</p>
         <h1>Where could your studies take you?</h1>
-        <p>Detailed, dated guides to ten destinations: costs in local currency and Nepali rupees, admission, scholarships, student visas, work rights and options after graduation.</p>
+        <p>Detailed, dated guides to eleven destinations: costs in local currency and Nepali rupees, admission, scholarships, student visas, work rights and options after graduation.</p>
         <p className="destinations-hero-meta"><span>Research checked {researchDate}</span><span>Official sources linked on every page</span></p>
       </div>
     </header>
@@ -177,7 +179,8 @@ function CostTables({ country }) {
   const { costs, currency } = country
   const monthly = [sum(costs.living, 0), sum(costs.living, 1)]
   return <>
-    <div className="destination-table-block">
+    {costs.tuition.length === 0 && <div className="destination-table-block"><h3>Tuition and living costs</h3><p className="destination-table-note">{costs.tuitionNote}</p></div>}
+    {costs.tuition.length > 0 && <div className="destination-table-block">
       <div className="destination-table-head"><h3>Typical annual tuition</h3><ClaimBadge type="estimate" /></div>
       <div className="destination-table-wrap" tabIndex={0} role="region" aria-label={`${country.name} tuition table`}>
         <table className="destination-table">
@@ -186,8 +189,8 @@ function CostTables({ country }) {
         </table>
       </div>
       <p className="destination-table-note">{costs.tuitionNote}</p>
-    </div>
-    <div className="destination-table-block">
+    </div>}
+    {costs.living.length > 0 && <div className="destination-table-block">
       <div className="destination-table-head"><h3>Monthly living costs</h3><ClaimBadge type="estimate" /></div>
       <div className="destination-table-wrap" tabIndex={0} role="region" aria-label={`${country.name} living cost table`}>
         <table className="destination-table">
@@ -199,7 +202,7 @@ function CostTables({ country }) {
         </table>
       </div>
       <p className="destination-table-note">{costs.cityNote}</p>
-    </div>
+    </div>}
     <aside className={`destination-callout is-${costs.requirement.type}`}>
       <div className="destination-table-head"><h3>Funds you must show for the visa</h3><ClaimBadge type={costs.requirement.type} /></div>
       <p>{costs.requirement.text}</p>
@@ -258,7 +261,7 @@ export function DestinationDetail() {
         <p className="destination-lead">{country.overview.system}</p>
         <div className="destination-two-col">
           <div><h3>Popular fields</h3><ul className="destination-chips">{country.overview.fields.map((item) => <li key={item}>{item}</li>)}</ul></div>
-          <div><h3>Major student cities</h3><ul className="destination-chips">{country.overview.cities.map((item) => <li key={item}>{item}</li>)}</ul></div>
+          {country.overview.cities.length > 0 && <div><h3>Major student cities</h3><ul className="destination-chips">{country.overview.cities.map((item) => <li key={item}>{item}</li>)}</ul></div>}
         </div>
         <h3>Key advantages</h3><List items={country.overview.advantages} className="is-checks" />
       </DetailSection>

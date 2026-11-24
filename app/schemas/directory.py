@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 # Destination slugs used by the public site (vn-frontend/src/data/destinations/registry.js).
 DESTINATION_SLUGS = {
     "australia", "canada", "france", "germany", "ireland",
-    "japan", "new-zealand", "south-korea", "united-kingdom", "united-states",
+    "japan", "new-zealand", "south-korea", "united-kingdom", "united-states", "india",
 }
 StudyLevel = Literal["foundation", "diploma", "bachelor", "master", "doctorate"]
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=70)]
