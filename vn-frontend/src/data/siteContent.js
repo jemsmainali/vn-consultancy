@@ -251,7 +251,8 @@ export const siteContent = {
     officeHours: 'Sunday to Friday, 9:00 AM – 4:00 PM · Saturday closed',
     // Used for the live "Open now" label. Days are 0 = Sunday … 6 = Saturday; times are Nepal time.
     openingHours: { timeZone: 'Asia/Kathmandu', openDays: [0, 1, 2, 3, 4, 5], opens: '09:00', closes: '16:00' },
-    mapEmbedUrl: 'TODO_REPLACE',
+    // Opened by "Get directions" (footer and Visit us). Google Maps share link for the office.
+    mapEmbedUrl: 'https://maps.app.goo.gl/L2Px1wv5jnHHsMJg8',
     mapTitle: 'VN Group office location',
     // `kind` picks the footer logo. A url left as TODO_REPLACE is hidden until it is filled in.
     socials: [

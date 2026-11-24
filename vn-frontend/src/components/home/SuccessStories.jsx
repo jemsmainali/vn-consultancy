@@ -33,6 +33,17 @@ function Check() {
 function StoryCard({ item, onOpen }) {
   const [available, setAvailable] = useState(true)
   if (!available) return null
+  if (item.kind === 'student') {
+    const { name, detail, country, src } = item
+    return <article className="story-card story-card--quote">
+      <button type="button" className="story-avatar-button" onClick={onOpen} aria-label={`Enlarge poster: ${name}`}>
+        <img className="story-avatar" src={src} alt={`${name}, ${country} student visa`} width="96" height="96" loading="lazy" onError={() => setAvailable(false)} />
+      </button>
+      <p className="story-name">{name}</p>
+      <p className="story-detail"><Check />{detail}</p>
+      <p className="story-line">{name} has been granted a student visa for {country}. We are proud of you!</p>
+    </article>
+  }
   if (item.kind === 'story') {
     const { story } = item
     return <article className="story-card story-card--quote">
@@ -66,10 +77,21 @@ export default function SuccessStories() {
   }, [])
 
   const posters = useMemo(() => [...managed, ...galleryPhotos.filter((photo) => photo.category === 'visa')], [managed])
-  const items = useMemo(() => [
-    ...siteContent.home.successStories.filter(complete).map((story) => ({ kind: 'story', id: `story-${story.name}`, story })),
-    ...posters.map((photo, index) => ({ kind: 'poster', id: photo.id, photo, posterIndex: index })),
-  ], [posters])
+  const items = useMemo(() => {
+    const toItem = (photo, index) => {
+      const match = /^visa-(australia|usa)-/.exec(photo.id)
+      // Round student photos are cropped from the poster (public/images/stories/<poster id>.jpg) for these two poster designs.
+      if (!match) return { kind: 'poster', id: photo.id, photo, posterIndex: index }
+      const { name, detail } = splitCaption(photo.caption)
+      return { kind: 'student', id: photo.id, name, detail, country: match[1] === 'usa' ? 'the USA' : 'Australia', src: `/images/stories/${photo.id}.jpg`, posterIndex: index }
+    }
+    const all = posters.map(toItem)
+    return [
+      ...siteContent.home.successStories.filter(complete).map((story) => ({ kind: 'story', id: `story-${story.name}`, story })),
+      ...all.filter((item) => item.kind === 'student'),
+      ...all.filter((item) => item.kind === 'poster'),
+    ]
+  }, [posters])
 
   const [perView, setPerView] = useState(perViewNow)
   const [page, setPage] = useState(0)
