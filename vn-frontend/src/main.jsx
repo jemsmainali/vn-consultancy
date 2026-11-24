@@ -56,6 +56,7 @@ const FAQs = lazy(() => loadPublicSite().then((module) => ({ default: module.FAQ
 const Journey = lazy(() => import('./pages/Journey'))
 const NotFound = lazy(() => loadPublicSite().then((module) => ({ default: module.NotFound })))
 const Privacy = lazy(() => loadPublicSite().then((module) => ({ default: module.Privacy })))
+import ThemeToggle from './components/ThemeToggle'
 import WhatsAppButton from './components/layout/WhatsAppButton'
 import ScrollManager from './components/layout/ScrollManager'
 import PaymentNotice from './components/layout/PaymentNotice'
@@ -122,6 +123,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <ScrollManager />
       <SkipNavigation />
       <PaymentNotice />
+      <ThemeToggle />
       <AuthProvider>
         <Suspense fallback={<RouteFallback />}>
         <Routes>
