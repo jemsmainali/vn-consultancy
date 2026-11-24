@@ -125,7 +125,7 @@ export const siteContent = {
     lightLogo: siteImages.lightLogo,
     foundedYear: 2012,
     // Shown as a "Registered company" strip on the home page once both values are real.
-    registration: { authority: 'TODO_REPLACE', number: 'TODO_REPLACE' },
+    registration: { name: 'VN Group of Companies', authority: 'TODO_REPLACE', number: 'TODO_REPLACE' },
   },
   navigation: {
     about: [
@@ -243,8 +243,10 @@ export const siteContent = {
     signInHelpMessage: 'Hello VN Group, I need help signing in.',
     phone: '+9779851066164',
     email: 'vngroup.edu@gmail.com',
-    address: 'TODO_REPLACE',
-    officeHours: 'TODO_REPLACE',
+    address: 'Dilibazar, Kathmandu',
+    officeHours: 'Sunday to Friday, 9:00 AM – 4:00 PM · Saturday closed',
+    // Used for the live "Open now" label. Days are 0 = Sunday … 6 = Saturday; times are Nepal time.
+    openingHours: { timeZone: 'Asia/Kathmandu', openDays: [0, 1, 2, 3, 4, 5], opens: '09:00', closes: '16:00' },
     mapEmbedUrl: 'TODO_REPLACE',
     mapTitle: 'VN Group office location',
     // `kind` picks the footer logo. A url left as TODO_REPLACE is hidden until it is filled in.

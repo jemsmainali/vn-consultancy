@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { siteContent, siteContentReady } from '../../data/siteContent'
 import { paymentNotice } from '../../data/legalContent'
 import ScrollReveal from '../../ScrollReveal'
@@ -16,11 +17,12 @@ function Icon({ name }) {
 // Shown only once VN Group's real registration details are filled in (siteContent.brand.registration).
 export function RegisteredStrip() {
   const registration = siteContent.brand.registration
-  if (!registration || ![registration.number, registration.authority].every(siteContentReady)) return null
+  if (!registration || !siteContentReady(registration.name)) return null
+  const details = [siteContentReady(registration.authority) && registration.authority, siteContentReady(registration.number) && `Registration no. ${registration.number}`].filter(Boolean)
   return <section className="trust-strip" aria-label="Company registration">
     <div className="data-container trust-strip-inner">
       <Icon name="badge" />
-      <p><strong>Registered company.</strong> {registration.authority} · Registration no. {registration.number}</p>
+      <p><strong>Registered company:</strong> {registration.name}{details.length > 0 && <> · {details.join(' · ')}</>}</p>
     </div>
   </section>
 }
@@ -48,9 +50,31 @@ export function SafetyNotice() {
   </section>
 }
 
+// "Open now" / "Closed now" from the real opening hours, evaluated in Nepal time whatever the visitor's timezone.
+function useOpenNow(hours) {
+  const compute = () => {
+    if (!hours) return null
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone: hours.timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
+      const get = (type) => parts.find((part) => part.type === type)?.value
+      const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'))
+      const minutes = Number(get('hour')) * 60 + Number(get('minute'))
+      const toMinutes = (value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5))
+      return hours.openDays.includes(day) && minutes >= toMinutes(hours.opens) && minutes < toMinutes(hours.closes)
+    } catch { return null }
+  }
+  const [open, setOpen] = useState(compute)
+  useEffect(() => {
+    const timer = setInterval(() => setOpen(compute), 60000)
+    return () => clearInterval(timer)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return open
+}
+
 // Shown only once the real address (and optionally hours / map link) are supplied in siteContent.contact.
 export function VisitUs() {
-  const { address, officeHours, mapEmbedUrl } = siteContent.contact
+  const { address, officeHours, mapEmbedUrl, openingHours } = siteContent.contact
+  const openNow = useOpenNow(openingHours)
   if (!siteContentReady(address)) return null
   const directions = siteContentReady(mapEmbedUrl) ? mapEmbedUrl : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
   return <section id="visit" className="data-section trust-visit-section" aria-labelledby="visit-title">
@@ -59,6 +83,7 @@ export function VisitUs() {
       <ScrollReveal className="trust-visit">
         <p><Icon name="pin" /><span>{address}</span></p>
         {siteContentReady(officeHours) && <p><Icon name="clock" /><span>{officeHours}</span></p>}
+        {openNow !== null && <p className={`trust-open ${openNow ? 'is-open' : 'is-closed'}`} role="status"><span aria-hidden="true" className="trust-open-dot" />{openNow ? 'Open now' : 'Closed now'}</p>}
         <a className="home-text-link" href={directions} target="_blank" rel="noopener noreferrer">Get directions</a>
       </ScrollReveal>
     </div>
