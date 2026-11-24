@@ -19,5 +19,6 @@ class UserBankDetails(Base):
     account_number_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
     account_last4: Mapped[str] = mapped_column(String(4), nullable=False)
     nominee_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    nominee_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

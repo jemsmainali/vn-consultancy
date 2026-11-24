@@ -24,6 +24,7 @@
 .vn-footer-since strong { color: var(--footer-gold); font-weight: 700; }
 .vn-footer-socials { display: flex; flex-wrap: wrap; gap: 10px; }
 .vn-footer-socials a { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid #ffffff40; border-radius: 50%; color: #fff; transition: background-color .18s ease, border-color .18s ease, color .18s ease; }
+.vn-footer-social-icon { display: grid; place-items: center; }
 .vn-footer-socials a:hover { border-color: var(--site-gold); color: var(--site-navy); background: var(--site-gold); }
 
 .vn-footer-column h2 { position: relative; margin: 4px 0 16px; padding-bottom: 12px; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }

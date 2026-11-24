@@ -17,6 +17,7 @@ DESTINATION_SLUGS = (
     "france",
     "japan",
     "south-korea",
+    "india",
 )
 
 

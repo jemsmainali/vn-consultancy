@@ -208,7 +208,7 @@ class AccessControlTests(unittest.TestCase):
         }
         fields.update(overrides)
         fields = {key: value for key, value in fields.items() if value is not None}
-        status, body = client.json("POST", "/auth/register", fields=fields, files={"photo": ("p.png", PNG, "image/png")})
+        status, body = client.json("POST", "/auth/register", fields=fields, files={"photo": ("p.png", PNG, "image/png"), "id_front": ("f.png", PNG, "image/png"), "id_back": ("b.png", PNG, "image/png")})
         return fields["email"], status, body
 
     @classmethod
@@ -263,6 +263,7 @@ class AccessControlTests(unittest.TestCase):
             ("GET", "/auth/staff"), ("GET", "/auth/pending"), ("GET", "/auth/users"),
             ("POST", f"/auth/{some_id}/approve"), ("POST", f"/auth/{some_id}/reject"),
             ("POST", f"/auth/{some_id}/deactivate"), ("POST", f"/auth/{some_id}/reactivate"),
+            ("GET", f"/auth/{some_id}/id-photo/front"),
             ("POST", "/documents/upload"), ("GET", "/documents/mine"), ("GET", "/documents"),
             ("GET", f"/documents/{some_id}"), ("GET", f"/documents/{some_id}/file"),
             ("POST", f"/documents/{some_id}/replace"), ("DELETE", f"/documents/{some_id}"),
@@ -407,7 +408,7 @@ class AccessControlTests(unittest.TestCase):
         fields = {"full_name": "X Y", "email": "pdfphoto@example.com", "password": PASSWORD, "role": "student",
                   "national_id": f"{uuid.uuid4().int % 10**10:010d}", "date_of_birth": "2000-01-01", "gender": "Other",
                   "citizenship": "Nepali", "terms_accepted": "true"}
-        status, _ = client.json("POST", "/auth/register", fields=fields, files={"photo": ("p.png", PDF, "image/png")})
+        status, _ = client.json("POST", "/auth/register", fields=fields, files={"photo": ("p.png", PDF, "image/png"), "id_front": ("f.png", PNG, "image/png"), "id_back": ("b.png", PNG, "image/png")})
         self.assertEqual(status, 400, "photo content must be sniffed, not trusted")
 
     def test_principal_and_agent_sign_in_but_only_reach_pending_until_approved(self):
@@ -565,6 +566,36 @@ class AccessControlTests(unittest.TestCase):
                 self.assertEqual(status, 201, body)
                 self.assertEqual(self._sql("SELECT national_id FROM users WHERE email = :e", e=_.lower())[0][0], None)
 
+    def test_signup_requires_both_id_photos_and_staff_can_view_them(self):
+        client = self.anon()
+        fields = {"full_name": "Id Test", "email": f"idtest-{uuid.uuid4().hex[:6]}@example.com", "password": PASSWORD,
+                  "role": "student", "date_of_birth": "2000-01-01", "gender": "Other", "citizenship": "Nepali",
+                  "terms_accepted": "true", "referred_by": "  Ram   Sharma "}
+        photo = ("p.png", PNG, "image/png")
+        for missing in ("id_front", "id_back"):
+            files = {"photo": photo, "id_front": ("f.png", PNG, "image/png"), "id_back": ("b.png", PNG, "image/png")}
+            del files[missing]
+            status, body = client.json("POST", "/auth/register", fields=fields, files=files)
+            self.assertEqual(status, 422, (missing, body))
+            self.assertEqual(self._sql("SELECT count(*) FROM users WHERE email = :e", e=fields["email"])[0][0], 0)
+        # A non-image ID photo is refused by content sniffing, and nothing is stored.
+        status, _ = client.json("POST", "/auth/register", fields=fields,
+                                files={"photo": photo, "id_front": ("f.png", PNG, "image/png"), "id_back": ("b.png", PDF, "image/png")})
+        self.assertEqual(status, 400)
+        self.assertEqual(self._sql("SELECT count(*) FROM users WHERE email = :e", e=fields["email"])[0][0], 0)
+        status, body = client.json("POST", "/auth/register", fields=fields,
+                                   files={"photo": photo, "id_front": ("f.png", PNG, "image/png"), "id_back": ("b.png", PNG, "image/png")})
+        self.assertEqual(status, 201, body)
+        user_id, referred, front, back = self._sql(
+            "SELECT id, referred_by, id_front_image, id_back_image FROM users WHERE email = :e", e=fields["email"])[0]
+        self.assertEqual(referred, "Ram Sharma")
+        self.assertTrue(front and back and front != back)
+        for side in ("front", "back"):
+            self.assertEqual(self.staff.request("GET", f"/auth/{user_id}/id-photo/{side}")[0], 200)
+            self.assertEqual(self.student_a.request("GET", f"/auth/{user_id}/id-photo/{side}")[0], 403)
+            self.assertEqual(client.request("GET", f"/auth/{user_id}/id-photo/{side}")[0], 401)
+        self.assertEqual(self.staff.request("GET", f"/auth/{user_id}/id-photo/sideways")[0], 404)
+
     def test_other_signup_stores_encrypted_bank_details(self):
         key = Fernet.generate_key()
         bank = {
@@ -572,6 +603,7 @@ class AccessControlTests(unittest.TestCase):
             "bank_name": "Example Bank",
             "bank_account_number": "0012 3456-7890",
             "bank_nominee_name": "Hari Sharma",
+            "bank_nominee_phone": "+977 9812-345678",
         }
         client = self.anon()
         with patch.object(settings, "BANK_DATA_ENCRYPTION_KEY", key.decode("ascii")):
@@ -581,6 +613,10 @@ class AccessControlTests(unittest.TestCase):
 
             _, status, body = self._register(client, "other-badbank", UserRole.other, **{**bank, "bank_account_name": "<b>"})
             self.assertEqual(status, 422, body)
+
+            _, status, body = self._register(client, "other-nophone", UserRole.other, **{**bank, "bank_nominee_phone": None})
+            self.assertEqual(status, 422, body)
+            self.assertEqual(body["detail"][0]["loc"][-1], "bank_nominee_phone")
 
             _, status, body = self._register(client, "parent-nobank", UserRole.parent)
             self.assertEqual(status, 201, body)
@@ -594,14 +630,15 @@ class AccessControlTests(unittest.TestCase):
             engine = _engine()
             async with engine.connect() as conn:
                 row = (await conn.execute(text(
-                    "SELECT b.account_name, b.bank_name, b.account_number_encrypted, b.account_last4, b.nominee_name "
+                    "SELECT b.account_name, b.bank_name, b.account_number_encrypted, b.account_last4, b.nominee_name, b.nominee_phone "
                     "FROM user_bank_details b JOIN users u ON u.id = b.user_id WHERE u.email = :e"
                 ), {"e": email})).one()
             await engine.dispose()
             return row
 
-        account_name, bank_name, encrypted, last4, nominee = asyncio.run(stored())
+        account_name, bank_name, encrypted, last4, nominee, nominee_phone = asyncio.run(stored())
         self.assertEqual((account_name, bank_name, last4, nominee), ("Sita Sharma", "Example Bank", "7890", "Hari Sharma"))
+        self.assertEqual(nominee_phone, "+9779812345678")
         self.assertNotIn("001234567890", encrypted)
         self.assertEqual(Fernet(key).decrypt(encrypted.encode("ascii")).decode("ascii"), "001234567890")
 
@@ -852,7 +889,7 @@ class AccessControlTests(unittest.TestCase):
 
     def test_staff_actions_return_only_what_the_screen_needs(self):
         client = self._register_and_login("narrow", UserRole.agent)
-        allowed = {"id", "full_name", "email", "role", "is_active", "is_approved", "created_at"}
+        allowed = {"id", "full_name", "email", "role", "is_active", "is_approved", "has_id_photos", "created_at"}
         for action in ("approve", "deactivate", "reactivate"):
             with self.subTest(action=action):
                 status, body = self.staff.json("POST", f"/auth/{client.user['id']}/{action}")
@@ -917,7 +954,7 @@ class AccessControlTests(unittest.TestCase):
         anon = self.anon()
         fields = {"full_name": "X Y", "email": self.student_a.email, "password": PASSWORD, "role": "student",
                   "date_of_birth": "2000-01-01", "gender": "Other", "citizenship": "Nepali", "terms_accepted": "true"}
-        status, _ = anon.json("POST", "/auth/register", fields=fields, files={"photo": ("p.png", PDF, "image/png")})
+        status, _ = anon.json("POST", "/auth/register", fields=fields, files={"photo": ("p.png", PDF, "image/png"), "id_front": ("f.png", PNG, "image/png"), "id_back": ("b.png", PNG, "image/png")})
         self.assertEqual(status, 400, "a bad photo is refused even when the email is taken")
 
     # ---- hardening: session revocation -------------------------------------

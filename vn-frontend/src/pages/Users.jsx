@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api'
+import { api, openIdPhoto } from '../api'
 import { Card, Btn, Err, PageHeader, StatusBadge, EmptyState, Pagination, Avatar } from '../ui'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import ListSkeleton from '../components/ui/ListSkeleton'
@@ -94,12 +94,17 @@ export default function Users() {
                         {u.role === 'consultancy_staff' ? (
                           // The server refuses changes to staff accounts, so don't offer them.
                           <span className="text-xs text-navy/60">Managed by VN Group admin</span>
-                        ) : (
+                        ) : (<>
+                          {u.has_id_photos && ['front', 'back'].map((side) => (
+                            <Btn key={side} type="button" size="sm" variant="secondary" onClick={() => openIdPhoto(u.id, side).catch((x) => setErr(x.message))}>
+                              ID {side}
+                            </Btn>
+                          ))}
                           <Btn type="button" size="sm" variant={u.is_active ? 'danger' : 'secondary'} onClick={() => toggle(u)} disabled={busyId === u.id}>
                             {busyId === u.id && <span className="ui-spin" aria-hidden="true" />}
                             {u.is_active ? 'Deactivate' : 'Reactivate'}
                           </Btn>
-                        )}
+                        </>)}
                       </td>
                     </tr>
                   ))}

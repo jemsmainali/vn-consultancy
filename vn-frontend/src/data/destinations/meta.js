@@ -4,16 +4,17 @@
 export const researchDate = '30 October 2026'
 
 // Nepal Rastra Bank published foreign exchange rates for 2026-10-30 (selling rates, NPR per 1 unit).
+// INR: the Nepali rupee is pegged to the Indian rupee at NPR 1.60 per INR (a fixed rate, not a market rate).
 // NZD is not published by NRB, so it is derived from the NRB EUR rate and the ECB EUR/NZD
 // reference rate of 2026-10-29 (170.09 / 1.9817).
 export const exchangeRates = {
   date: '30 October 2026',
   source: { label: 'Nepal Rastra Bank – Foreign exchange rates', url: 'https://www.nrb.org.np/forex/' },
   crossSource: { label: 'European Central Bank – Euro reference rates (29 Oct 2026)', url: 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html' },
-  npr: { AUD: 107.39, USD: 152.72, GBP: 203.32, CAD: 109.12, EUR: 170.09, JPY: 0.967, KRW: 0.1142, NZD: 85.83 },
+  npr: { AUD: 107.39, USD: 152.72, GBP: 203.32, CAD: 109.12, EUR: 170.09, JPY: 0.967, KRW: 0.1142, NZD: 85.83, INR: 1.6 },
 }
 
-const symbols = { AUD: 'AUD', USD: 'USD', GBP: '£', CAD: 'CAD', EUR: '€', JPY: '¥', KRW: '₩', NZD: 'NZD' }
+const symbols = { AUD: 'AUD', USD: 'USD', GBP: '£', CAD: 'CAD', EUR: '€', JPY: '¥', KRW: '₩', NZD: 'NZD', INR: '₹' }
 
 const groupNepali = (value) => {
   const digits = String(Math.round(value))

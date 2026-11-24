@@ -16,6 +16,17 @@ function FooterIcon({ name }) {
   return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
 
+function SocialIcon({ kind }) {
+  const icons = {
+    facebook: <path fill="currentColor" stroke="none" d="M13.6 21.5v-8.2h2.8l.5-3.3h-3.3V7.9c0-.9.4-1.7 1.8-1.7h1.6V3.3S15.7 3 14.4 3c-2.7 0-4.4 1.6-4.4 4.5V10H7.2v3.3H10v8.2z" />,
+    instagram: <><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" stroke="none" /></>,
+    youtube: <><rect x="2.5" y="5.5" width="19" height="13" rx="4" /><path fill="currentColor" d="M10.2 9.4v5.2l4.5-2.6z" /></>,
+    tiktok: <path fill="currentColor" stroke="none" d="M16.6 3c.3 2.2 1.6 3.7 3.9 3.9v3.1c-1.4 0-2.7-.4-3.9-1.2v6.1a5.5 5.5 0 1 1-5.5-5.5c.3 0 .6 0 .9.1v3.2a2.4 2.4 0 1 0 1.5 2.2V3z" />,
+  }
+  if (!icons[kind]) return null
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" width="20" height="20">{icons[kind]}</svg>
+}
+
 function FooterLink({ item, children }) {
   if (item.to === '/') return <HomeLink>{children || item.label}</HomeLink>
   return item.to.startsWith('/') ? <Link to={item.to}>{children || item.label}</Link> : <a href={item.to}>{children || item.label}</a>
@@ -54,7 +65,7 @@ export default function SiteFooter() {
           <strong>Since {brand.foundedYear}</strong><span aria-hidden="true">·</span>{yearsOfExperience()}+ years guiding Nepali students
         </p>}
         {socials.length > 0 && <nav className="vn-footer-socials" aria-label="Social media">
-          {socials.map((social) => <a key={social.label} href={social.url} target="_blank" rel="noopener noreferrer" aria-label={social.label}><span aria-hidden="true">{social.icon || social.label.slice(0, 1)}</span></a>)}
+          {socials.map((social) => <a key={social.label} href={social.url} target="_blank" rel="noopener noreferrer" aria-label={social.label}><span aria-hidden="true" className="vn-footer-social-icon">{social.kind ? <SocialIcon kind={social.kind} /> : (social.icon || social.label.slice(0, 1))}</span></a>)}
         </nav>}
       </div>
 

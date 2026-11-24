@@ -54,6 +54,19 @@ export async function openDocument(id) {
   }
 }
 
+// Staff only: opens a person's citizenship / National ID photo ('front' or 'back') in a new tab.
+export async function openIdPhoto(userId, side) {
+  const w = window.open('', '_blank')
+  try {
+    const res = await fetch(API_BASE + `/auth/${userId}/id-photo/${side}`, { credentials: 'include' })
+    if (!res.ok) throw new Error('Could not open the ID photo')
+    w.location = URL.createObjectURL(await res.blob())
+  } catch (e) {
+    w.close()
+    throw e
+  }
+}
+
 export async function fetchMyPhoto() {
   try {
     const res = await fetch(API_BASE + '/auth/me/photo', { credentials: 'include' })

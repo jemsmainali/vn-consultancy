@@ -25,7 +25,7 @@ const visibleCountryName = (country) => country.name === 'United States' ? 'USA'
 const popularCountries = hero.rotatingCountries
   .map((name) => siteContent.home.countries.find((country) => country.name === name))
   .filter(Boolean)
-  .slice(0, 6)
+  .slice(0, 7)
 
 function HeroCountry({ country, index }) {
   const guide = destinationByName(country.name)

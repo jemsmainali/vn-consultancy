@@ -165,6 +165,10 @@ async def _remove_profile_photo(stored_filename: str) -> None:
     await get_storage().delete("profile_photos", stored_filename)
 
 
+async def _remove_id_photo(stored_filename: str) -> None:
+    await get_storage().delete("id_documents", stored_filename)
+
+
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("5/minute")
 async def register(
@@ -189,8 +193,12 @@ async def register(
     bank_name: str | None = Form(None),
     bank_account_number: str | None = Form(None),
     bank_nominee_name: str | None = Form(None),
+    bank_nominee_phone: str | None = Form(None),
+    referred_by: str | None = Form(None),
     terms_accepted: bool = Form(...),
     photo: UploadFile = File(...),
+    id_front: UploadFile = File(...),
+    id_back: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
 ):
     try:
@@ -215,6 +223,8 @@ async def register(
             bank_name=bank_name,
             bank_account_number=bank_account_number,
             bank_nominee_name=bank_nominee_name,
+            bank_nominee_phone=bank_nominee_phone,
+            referred_by=referred_by,
             terms_accepted=terms_accepted,
         )
     except ValidationError as e:
@@ -248,9 +258,27 @@ async def register(
             "account_number_encrypted": encrypted_account_number,
             "account_last4": payload.bank_account_number[-4:],
             "nominee_name": payload.bank_nominee_name,
+            "nominee_phone": payload.bank_nominee_phone,
         }
 
     saved = await validate_and_save_upload(photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES)
+    saved_ids: list[dict] = []
+    try:
+        for upload in (id_front, id_back):
+            saved_ids.append(await validate_and_save_upload(upload, subfolder="id_documents", allowed_mimes=PROFILE_PHOTO_MIMES))
+    except Exception:
+        # A bad ID photo: don't leave the files already stored for this attempt behind.
+        await _remove_profile_photo(saved["stored_filename"])
+        for item in saved_ids:
+            await _remove_id_photo(item["stored_filename"])
+        raise
+    saved_id_names = [item["stored_filename"] for item in saved_ids]
+
+    async def discard_new_uploads() -> None:
+        await _remove_profile_photo(saved["stored_filename"])
+        for name in saved_id_names:
+            await _remove_id_photo(name)
+
     try:
         hashed_password = hash_password(payload.password)  # done on every path, so timing doesn't reveal duplicates
 
@@ -259,6 +287,7 @@ async def register(
             # Never confirmed, so it can't have been used: whoever registers again with this address
             # (most likely its real owner) replaces it. This stops a stranger holding someone else's email.
             old_photo = existing.profile_image
+            old_ids = [existing.id_front_image, existing.id_back_image]
             try:
                 await _clear_verification(db, existing)
                 await db.delete(existing)
@@ -266,13 +295,16 @@ async def register(
                 existing = None
                 if old_photo:
                     await _remove_profile_photo(old_photo)
+                for old_id in old_ids:
+                    if old_id:
+                        await _remove_id_photo(old_id)
             except IntegrityError:
                 await db.rollback()
         nid_taken = bool(payload.national_id) and (
             await db.execute(select(User.id).where(User.national_id == payload.national_id))
         ).first() is not None
         if existing or nid_taken:
-            await _remove_profile_photo(saved["stored_filename"])
+            await discard_new_uploads()
             return RegisterResponse(message=REGISTER_MESSAGE)
 
         user = User(
@@ -292,6 +324,9 @@ async def register(
             parent_phone=payload.parent_phone,
             parent_email=payload.parent_email,
             profile_image=saved["stored_filename"],
+            id_front_image=saved_id_names[0],
+            id_back_image=saved_id_names[1],
+            referred_by=payload.referred_by,
             terms_accepted_at=datetime.now(timezone.utc),
             is_verified=False,
             is_approved=payload.role not in ROLES_AWAITING_APPROVAL_AT_SIGNUP,
@@ -305,12 +340,12 @@ async def register(
         except IntegrityError:
             # A simultaneous sign-up took the same email or National ID first.
             await db.rollback()
-            await _remove_profile_photo(saved["stored_filename"])
+            await discard_new_uploads()
             return RegisterResponse(message=REGISTER_MESSAGE)
         await db.refresh(user)
     except Exception:
-        # Don't leave the uploaded photo behind if the account could not be created.
-        await _remove_profile_photo(saved["stored_filename"])
+        # Don't leave the uploaded photos behind if the account could not be created.
+        await discard_new_uploads()
         raise
 
     await issue_verification(db, user)
@@ -737,6 +772,32 @@ async def update_me(
     await db.commit()
     await db.refresh(current_user)
     return current_user
+
+
+@router.get("/{user_id}/id-photo/{side}")
+async def get_user_id_photo(
+    user_id: uuid.UUID,
+    side: str,
+    current_user: User = Depends(require_role(UserRole.consultancy_staff)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Staff-only: the citizenship / National ID card photo (front or back) a person uploaded at sign-up."""
+    if side not in ("front", "back"):
+        raise HTTPException(404, "Not found")
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    stored = (user.id_front_image if side == "front" else user.id_back_image) if user else None
+    if not stored:
+        raise HTTPException(404, "No ID photo on file")
+    db.add(AuditLog(actor_id=current_user.id, action="id_photo_viewed", target_id=user.id, detail=side))
+    await db.commit()
+    try:
+        return await get_storage().response(
+            "id_documents", stored,
+            media_type=guess_media_type(stored),
+            headers={"Cache-Control": "private, no-store"},
+        )
+    except StorageMissing:
+        raise HTTPException(404, "ID photo file is missing on the server")
 
 
 @router.get("/me/photo")

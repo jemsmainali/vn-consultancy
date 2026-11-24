@@ -1,0 +1,192 @@
+{
+  "slug": "india",
+  "name": "India",
+  "currency": "INR",
+  "lastVerified": "2026-11-24",
+  "nprConversion": {
+    "rate": 1.6,
+    "date": "2026-11-24"
+  },
+  "overview": {
+    "summary": "India is a neighbouring country with a very large choice of universities and professional courses. The Government of India offers around 1,500 scholarships and seats to Nepali students every year through the Embassy of India in Kathmandu, and self-financed medical (MBBS/BDS) seats need a NEET-UG score.",
+    "educationSystem": "Diploma courses, bachelor’s degrees, master’s degrees and PhDs. The Embassy of India in Kathmandu runs separate application schemes for diploma, undergraduate, postgraduate and PhD study, for study in India and, for some schemes, for study in Nepal."
+  },
+  "courses": [
+    {
+      "level": "Diploma (engineering, pharmacy)",
+      "typicalDuration": {
+        "value": "TODO",
+        "label": "TODO"
+      },
+      "description": "Offered through the Self Financing Scheme (SFS) for diploma courses, applications usually open May/June."
+    },
+    {
+      "level": "Undergraduate (B.E./B.Tech, B.Sc., B.Pharm, nursing, AYUSH and more)",
+      "typicalDuration": {
+        "value": "TODO",
+        "label": "TODO"
+      },
+      "description": "Scholarship schemes such as ABVGSS and COMPEX, and self-financed schemes for engineering, architecture, pharmacy and medicine (MBBS/BDS)."
+    },
+    {
+      "level": "Postgraduate (MBA, MCA, MA, M.Sc., M.E./M.Tech.)",
+      "typicalDuration": {
+        "value": "TODO",
+        "label": "TODO"
+      },
+      "description": "Scholarship schemes such as SJSS and HJBSS; medical postgraduate courses are not covered by SJSS."
+    },
+    {
+      "level": "PhD",
+      "typicalDuration": {
+        "value": "TODO",
+        "label": "TODO"
+      },
+      "description": "SJSS covers PhD study except medical; AYUSH has a separate PhD scheme."
+    }
+  ],
+  "universities": {
+    "institutions": [],
+    "intakes": [
+      "Applications open at set times of the year, by scheme: APS (Jan./Feb.), ABVGSS, SJSS and music/fine-arts schemes (Feb./March), COMPEX (Apr./May), SFS and AYUSH (May/June). Check the Embassy notice for exact dates."
+    ],
+    "applicationTimeline": [
+      "Check the Embassy of India, Kathmandu education and scholarship page for the scheme you want.",
+      "Apply in the window the Embassy announces (some schemes online, some offline to the Education Wing).",
+      "Self-financed MBBS/BDS applicants must sit NEET-UG in the year they apply.",
+      "Apply directly: the Embassy does not recognise or receive applications through education consultants, middlemen or agencies in Nepal."
+    ]
+  },
+  "tuition": [],
+  "livingCosts": [],
+  "scholarships": [
+    {
+      "name": "Government of India scholarships for Nepali nationals (about 1,500 scholarships/seats a year)",
+      "provider": "Government of India, through the Embassy of India in Kathmandu",
+      "coverage": {
+        "value": "TODO",
+        "label": "TODO"
+      },
+      "eligibility": "Scheme-specific. The Embassy says its programme covers students from Class VI to PhD.",
+      "deadline": "Scheme-specific; see each scheme below and the Embassy notice.",
+      "url": "https://www.indembkathmandu.gov.in/about-education-and-scholarship"
+    },
+    {
+      "name": "Atal Bihari Vajpayee General Scholarship Scheme (ABVGSS)",
+      "provider": "Government of India",
+      "coverage": {
+        "value": "TODO",
+        "label": "TODO"
+      },
+      "eligibility": "Undergraduate courses such as BE/B.Tech, BBA, BCA and B.Sc., except medical.",
+      "deadline": "Tentatively opens Feb./March (online); confirm the last date in the Embassy notice.",
+      "url": "https://www.indembkathmandu.gov.in/about-education-and-scholarship"
+    },
+    {
+      "name": "Silver Jubilee Scholarship Scheme (SJSS)",
+      "provider": "Government of India",
+      "coverage": {
+        "value": "TODO",
+        "label": "TODO"
+      },
+      "eligibility": "Postgraduate (MBA, MCA, MA, M.Sc.) and PhD courses, except medical.",
+      "deadline": "Tentatively opens Feb./March (online); confirm the last date in the Embassy notice.",
+      "url": "https://www.indembkathmandu.gov.in/about-education-and-scholarship"
+    },
+    {
+      "name": "COMPEX",
+      "provider": "Government of India",
+      "coverage": {
+        "value": "TODO",
+        "label": "TODO"
+      },
+      "eligibility": "B.E./B.Tech, B.Sc. Agriculture, B.Pharmacy, B.Sc. Food Technology and B.Sc. Nursing.",
+      "deadline": "Tentatively opens Apr./May (online); confirm the last date in the Embassy notice.",
+      "url": "https://www.indembkathmandu.gov.in/about-education-and-scholarship"
+    },
+    {
+      "name": "AYUSH scholarships under ICCR",
+      "provider": "Government of India (ICCR)",
+      "coverage": {
+        "value": "TODO",
+        "label": "TODO"
+      },
+      "eligibility": "Ayurveda, Homeopathy and Unani at undergraduate, postgraduate and PhD level.",
+      "deadline": "Tentatively opens May/June (online); confirm the last date in the Embassy notice.",
+      "url": "https://www.indembkathmandu.gov.in/about-education-and-scholarship"
+    }
+  ],
+  "studentVisa": {
+    "category": "Confirm current entry and residence rules with the Embassy of India, Kathmandu",
+    "process": [],
+    "financialEvidence": {
+      "requirement": "For the self-financed medical scheme (MBBS/BDS) the Embassy asks for proof of financial capacity (a bank statement). No fixed amount is published on that page. The Government of India gives no financial aid or concession to students admitted under the self-financing schemes.",
+      "amount": {
+        "min": "TODO",
+        "max": "TODO",
+        "label": "TODO"
+      }
+    },
+    "insurance": {
+      "requirement": "TODO",
+      "annualCost": {
+        "min": "TODO",
+        "max": "TODO",
+        "label": "TODO"
+      }
+    },
+    "documents": [
+      "Self-financed MBBS/BDS application form (four notary-attested copies)",
+      "Passport, first four pages",
+      "Citizenship certificate with English translation",
+      "Birth certificate with English translation",
+      "Character certificate",
+      "10+2 marksheets, percentage conversion and AIU equivalence certificate",
+      "Valid NEET-UG scorecard of the year you apply",
+      "Proof of financial capacity (bank statement)"
+    ],
+    "processingEstimate": {
+      "value": "TODO",
+      "label": "TODO"
+    }
+  },
+  "workRules": {
+    "duringTerm": {
+      "value": "TODO",
+      "label": "TODO"
+    },
+    "duringBreaks": {
+      "value": "TODO",
+      "label": "TODO"
+    },
+    "conditions": []
+  },
+  "postStudyRoutes": [],
+  "lifestyle": [],
+  "officialLinks": [
+    {
+      "label": "Embassy of India, Kathmandu – Education and scholarships",
+      "url": "https://www.indembkathmandu.gov.in/about-education-and-scholarship"
+    },
+    {
+      "label": "Embassy of India, Kathmandu – Self Finance Scheme (Medical)",
+      "url": "https://www.indembkathmandu.gov.in/sfsm"
+    },
+    {
+      "label": "Study in India (Government of India)",
+      "url": "https://www.studyinindia.gov.in/"
+    }
+  ],
+  "sources": [
+    {
+      "label": "Embassy of India, Kathmandu – Education and scholarships",
+      "url": "https://www.indembkathmandu.gov.in/about-education-and-scholarship",
+      "accessed": "2026-11-24"
+    },
+    {
+      "label": "Embassy of India, Kathmandu – Self Finance Scheme (Medical)",
+      "url": "https://www.indembkathmandu.gov.in/sfsm",
+      "accessed": "2026-11-24"
+    }
+  ]
+}

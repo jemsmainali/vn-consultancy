@@ -106,6 +106,7 @@ const countries = [
   { name: 'Japan', code: 'jp' },
   { name: 'South Korea', code: 'kr' },
   { name: 'New Zealand', code: 'nz' },
+  { name: 'India', code: 'in' },
 ].map((country) => ({
   ...country,
   image: country.name === 'Australia' ? siteImages.australia : null,
@@ -152,7 +153,7 @@ export const siteContent = {
       eyebrow: 'years of trusted guidance',
       title: 'Think of study abroad,',
       emphasis: 'choose VN Group.',
-      rotatingCountries: ['Australia', 'United States', 'United Kingdom', 'Canada', 'Japan', 'South Korea'],
+      rotatingCountries: ['Australia', 'Japan', 'United Kingdom', 'India', 'United States', 'Canada', 'South Korea'],
       description: 'Discover global opportunities. Build your future with VN Group.',
       primaryLabel: 'Free Counselling',
       secondaryLabel: 'Explore Destinations',
@@ -235,7 +236,7 @@ export const siteContent = {
     ],
   },
   contact: {
-    whatsappNumber: '+9779851066164',
+    whatsappNumber: '+9779847377192',
     whatsappMessage: 'Hello, I am interested in study abroad guidance.',
     signInHelpMessage: 'Hello VN Group, I need help signing in.',
     phone: '+9779851066164',
@@ -244,7 +245,13 @@ export const siteContent = {
     officeHours: 'TODO_REPLACE',
     mapEmbedUrl: 'TODO_REPLACE',
     mapTitle: 'VN Group office location',
-    socials: [],
+    // `kind` picks the footer logo. A url left as TODO_REPLACE is hidden until it is filled in.
+    socials: [
+      { kind: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/vngroupofcompanies' },
+      { kind: 'instagram', label: 'Instagram', url: 'TODO_REPLACE' },
+      { kind: 'youtube', label: 'YouTube', url: 'https://youtube.com/@vnstudyabroad?si=WTVbHD6XqPAkhYOJ' },
+      { kind: 'tiktok', label: 'TikTok', url: 'TODO_REPLACE' },
+    ],
   },
   form: {
     nepaliPhoneExample: '98XXXXXXXX',

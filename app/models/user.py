@@ -45,6 +45,10 @@ class User(Base):
     parent_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     profile_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Citizenship / National ID card photos collected at sign-up (private storage, staff-only viewing).
+    id_front_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    id_back_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    referred_by: Mapped[str | None] = mapped_column(String(150), nullable=True)
 
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -56,6 +60,10 @@ class User(Base):
     sessions_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @property
+    def has_id_photos(self) -> bool:
+        return bool(self.id_front_image and self.id_back_image)
 
     @property
     def status(self) -> str:
