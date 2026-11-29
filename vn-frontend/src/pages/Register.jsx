@@ -27,6 +27,7 @@ const GENDERS = ['Male', 'Female', 'Other']
 const COURSE_LEVELS = ["Bachelor's", "Master's", 'PhD', 'Diploma', 'Language Course', 'Other']
 
 const MAX_PHOTO_MB = 10 // keep in sync with backend MAX_UPLOAD_MB
+const REQUIRE_ID_PHOTOS = import.meta.env.VITE_REQUIRE_ID_PHOTOS === 'true'
 
 function Section({ title, description, children, ...props }) {
   return (
@@ -65,6 +66,7 @@ export default function Register() {
   const [bankFieldErrors, setBankFieldErrors] = useState({})
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const bankDetailsVisible = ROLES_REQUIRING_BANK_DETAILS.has(f.role)
+  const showSignupIdPhotos = REQUIRE_ID_PHOTOS && f.role !== 'student'
 
   useEffect(() => {
     const previousTitle = document.title
@@ -130,7 +132,7 @@ export default function Register() {
     if (busy) return
     if (!agreed) { setErr('Please accept the Terms and Conditions to continue.'); return }
     if (!photo) { setErr('Please upload a profile photo.'); return }
-    if (!idFront || !idBack) { setErr('Please upload both the front and the back of your citizenship / National ID card.'); return }
+    if (showSignupIdPhotos && (!idFront || !idBack)) { setErr('Please upload both the front and the back of your citizenship / National ID card.'); return }
     if (bankDetailsVisible) {
       const accountName = f.bank_account_name.trim().replace(/\s+/g, ' ')
       const nomineeName = f.bank_nominee_name.trim().replace(/\s+/g, ' ')
@@ -196,8 +198,8 @@ export default function Register() {
         if (f.parent_email) formData.append('parent_email', f.parent_email)
       }
       formData.append('photo', photo)
-      formData.append('id_front', idFront)
-      formData.append('id_back', idBack)
+      if (idFront) formData.append('id_front', idFront)
+      if (idBack) formData.append('id_back', idBack)
 
       await api('/auth/register', { method: 'POST', body: formData })
       setF((value) => ({ ...value, ...EMPTY_BANK }))
@@ -314,7 +316,7 @@ export default function Register() {
           </div>
         </Section>
 
-        <Section title="Identity documents" description="Photos of your citizenship certificate or National ID card. Only VN Group staff can view them.">
+        {showSignupIdPhotos && <Section title="Identity documents" description="Photos of your citizenship certificate or National ID card. Only VN Group staff can view them.">
           <div className="auth-grid">
             {[['front', 'Front side', idFront], ['back', 'Back side', idBack]].map(([side, label, file]) => (
               <div key={side} className="auth-id-upload">
@@ -323,7 +325,7 @@ export default function Register() {
                   <input
                     type="file"
                     accept="image/jpeg,image/png"
-                    required
+                    required={showSignupIdPhotos}
                     onChange={onIdPhoto(side)}
                     className="sr-only"
                     aria-labelledby={`id-${side}-label id-${side}-text`}
@@ -339,7 +341,7 @@ export default function Register() {
             ))}
             <p className="auth-hint auth-field--span">JPEG or PNG, up to {MAX_PHOTO_MB}MB each. Make sure all four corners and the text are clear.</p>
           </div>
-        </Section>
+        </Section>}
 
         {bankDetailsVisible && (
           <Section title="Bank details" description="Required for this account type.">

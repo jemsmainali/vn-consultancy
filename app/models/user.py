@@ -18,6 +18,10 @@ class UserRole(str, enum.Enum):
     agent = "agent"
 
 
+# Every account type that needs identity review; students are intentionally excluded.
+ROLES_REQUIRING_ID = frozenset(role for role in UserRole if role != UserRole.student)
+
+
 class User(Base):
     __tablename__ = "users"
     # One account per address whatever its letter case (migration b7e3f9a1c2d4).

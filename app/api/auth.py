@@ -28,7 +28,7 @@ from app.core.security import (
     decode_token,
     hash_token,
 )
-from app.models.user import User, UserRole
+from app.models.user import User, UserRole, ROLES_REQUIRING_ID
 from app.models.otp import EmailOTP
 from app.models.revoked_token import RevokedToken
 from app.models.email_verification import EmailVerificationToken
@@ -197,8 +197,8 @@ async def register(
     referred_by: str | None = Form(None),
     terms_accepted: bool = Form(...),
     photo: UploadFile = File(...),
-    id_front: UploadFile = File(...),
-    id_back: UploadFile = File(...),
+    id_front: UploadFile | None = File(None),
+    id_back: UploadFile | None = File(None),
     db: AsyncSession = Depends(get_db),
 ):
     try:
@@ -244,6 +244,10 @@ async def register(
     if not await email_can_receive_mail(payload.email):
         raise HTTPException(400, "Please use a real email address you can open. We'll send a code to it to confirm it's yours.")
 
+    require_id_photos = settings.REQUIRE_ID_PHOTOS_FOR_NON_STUDENTS and payload.role in ROLES_REQUIRING_ID
+    if require_id_photos and (id_front is None or id_back is None):
+        raise HTTPException(422, "Both sides of your citizenship or national ID photo are required.")
+
     # Everything that can be wrong with the submitted details is reported before the duplicate checks,
     # and a duplicate gets the same answer as a new sign-up, so the form can't be used to discover accounts.
     bank_values = None
@@ -262,17 +266,18 @@ async def register(
         }
 
     saved = await validate_and_save_upload(photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES)
-    saved_ids: list[dict] = []
+    saved_ids: dict[str, dict] = {}
     try:
-        for upload in (id_front, id_back):
-            saved_ids.append(await validate_and_save_upload(upload, subfolder="id_documents", allowed_mimes=PROFILE_PHOTO_MIMES))
+        for side, upload in (("front", id_front), ("back", id_back)):
+            if upload is not None:
+                saved_ids[side] = await validate_and_save_upload(upload, subfolder="id_documents", allowed_mimes=PROFILE_PHOTO_MIMES)
     except Exception:
         # A bad ID photo: don't leave the files already stored for this attempt behind.
         await _remove_profile_photo(saved["stored_filename"])
-        for item in saved_ids:
+        for item in saved_ids.values():
             await _remove_id_photo(item["stored_filename"])
         raise
-    saved_id_names = [item["stored_filename"] for item in saved_ids]
+    saved_id_names = {side: item["stored_filename"] for side, item in saved_ids.items()}
 
     async def discard_new_uploads() -> None:
         await _remove_profile_photo(saved["stored_filename"])
@@ -324,8 +329,8 @@ async def register(
             parent_phone=payload.parent_phone,
             parent_email=payload.parent_email,
             profile_image=saved["stored_filename"],
-            id_front_image=saved_id_names[0],
-            id_back_image=saved_id_names[1],
+            id_front_image=saved_id_names.get("front"),
+            id_back_image=saved_id_names.get("back"),
             referred_by=payload.referred_by,
             terms_accepted_at=datetime.now(timezone.utc),
             is_verified=False,
