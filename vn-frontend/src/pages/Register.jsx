@@ -28,6 +28,13 @@ const COURSE_LEVELS = ["Bachelor's", "Master's", 'PhD', 'Diploma', 'Language Cou
 
 const MAX_PHOTO_MB = 10 // keep in sync with backend MAX_UPLOAD_MB
 const REQUIRE_ID_PHOTOS = import.meta.env.VITE_REQUIRE_ID_PHOTOS === 'true'
+const REQUIRE_PHONE = import.meta.env.VITE_REQUIRE_PHONE === 'true'
+const NEPAL_PHONE = /^(?:9[78][0-9]{8}|\+9779[78][0-9]{8})$/
+const INTERNATIONAL_PHONE = /^\+[1-9][0-9]{6,14}$/
+const normalizePhone = (value) => {
+  const phone = value.trim().replace(/[ -]/g, '')
+  return phone && (NEPAL_PHONE.test(phone) || INTERNATIONAL_PHONE.test(phone)) ? phone : ''
+}
 
 function Section({ title, description, children, ...props }) {
   return (
@@ -45,7 +52,7 @@ export default function Register() {
   const nav = useNavigate()
   const [f, setF] = useState({
     full_name: '', email: '', password: '', role: 'student',
-    date_of_birth: '', gender: '', citizenship: '', referred_by: '',
+    date_of_birth: '', gender: '', citizenship: '', phone: '', referred_by: '',
     target_course_level: '', target_field: '', target_country: '',
     parent_name: '', parent_phone: '', parent_email: '',
     ...EMPTY_BANK,
@@ -132,6 +139,8 @@ export default function Register() {
     if (busy) return
     if (!agreed) { setErr('Please accept the Terms and Conditions to continue.'); return }
     if (!photo) { setErr('Please upload a profile photo.'); return }
+    if (f.phone.trim() && !normalizePhone(f.phone)) { setErr('Enter a valid phone number.'); return }
+    if (REQUIRE_PHONE && !f.phone.trim()) { setErr('Enter your phone number.'); return }
     if (showSignupIdPhotos && (!idFront || !idBack)) { setErr('Please upload both the front and the back of your citizenship / National ID card.'); return }
     if (bankDetailsVisible) {
       const accountName = f.bank_account_name.trim().replace(/\s+/g, ' ')
@@ -175,6 +184,8 @@ export default function Register() {
       formData.append('email', f.email)
       formData.append('password', f.password)
       formData.append('role', f.role)
+      const phone = normalizePhone(f.phone)
+      if (phone) formData.append('phone', phone)
       formData.append('date_of_birth', f.date_of_birth)
       formData.append('gender', f.gender)
       formData.append('citizenship', f.citizenship)
@@ -309,6 +320,9 @@ export default function Register() {
             </AuthField>
             <AuthField label="Citizenship / Nationality">
               <input className="auth-input" required placeholder="e.g. Nepali" value={f.citizenship} onChange={set('citizenship')} />
+            </AuthField>
+            <AuthField label="Phone number" hint="Use your own active number." optional={!REQUIRE_PHONE}>
+              <input className="auth-input" type="tel" inputMode="tel" autoComplete="tel" required={REQUIRE_PHONE} placeholder="e.g. 9812345678 or +9779812345678" value={f.phone} onChange={set('phone')} />
             </AuthField>
             <AuthField label="Referred by" hint="Name of the person or agent who told you about VN Group." optional span>
               <input className="auth-input" autoComplete="off" maxLength={150} placeholder="Leave blank if nobody referred you" value={f.referred_by} onChange={set('referred_by')} />

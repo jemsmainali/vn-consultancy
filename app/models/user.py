@@ -45,6 +45,7 @@ class User(Base):
     target_country: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     parent_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     parent_phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     parent_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
 

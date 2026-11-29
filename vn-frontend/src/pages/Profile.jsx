@@ -3,6 +3,13 @@ import { useAuth } from '../auth'
 import { fetchMyPhoto, updateProfile, uploadProfilePhoto } from '../api'
 import { Card, Input, Select, Btn, Err, Icon, PageHeader, StatusBadge, initials } from '../ui'
 
+const NEPAL_PHONE = /^(?:9[78][0-9]{8}|\+9779[78][0-9]{8})$/
+const INTERNATIONAL_PHONE = /^\+[1-9][0-9]{6,14}$/
+const normalizePhone = (value) => {
+  const phone = value.trim().replace(/[ -]/g, '')
+  return phone && (NEPAL_PHONE.test(phone) || INTERNATIONAL_PHONE.test(phone)) ? phone : ''
+}
+
 const ROLE_LABEL = {
   student: 'Student', principal: 'Principal', agent: 'Agent', parent: 'Parent/Guardian',
   other: 'Other', consultancy_staff: 'VN Group Staff',
@@ -30,7 +37,7 @@ export default function Profile() {
   const [photoUrl, setPhotoUrl] = useState(null)
   const [editing, setEditing] = useState(false)
   const [f, setF] = useState({
-    full_name: '', gender: '', citizenship: '', passport_number: '',
+    full_name: '', gender: '', citizenship: '', passport_number: '', phone: '',
     target_course_level: '', target_field: '', target_country: '',
     parent_name: '', parent_phone: '', parent_email: '',
   })
@@ -44,6 +51,7 @@ export default function Profile() {
     if (user) {
       setF({
         full_name: user.full_name || '',
+        phone: user.phone || '',
         gender: user.gender || '',
         citizenship: user.citizenship || '',
         passport_number: user.passport_number || '',
@@ -73,7 +81,9 @@ export default function Profile() {
   const save = async () => {
     setBusy(true); setErr('')
     try {
+      if (f.phone.trim() && !normalizePhone(f.phone)) throw new Error('Enter a valid phone number.')
       await updateProfile({
+        phone: normalizePhone(f.phone) || null,
         full_name: f.full_name,
         gender: f.gender || null,
         citizenship: f.citizenship || null,
@@ -96,6 +106,7 @@ export default function Profile() {
   const cancel = () => {
     setF({
       full_name: user.full_name || '', gender: user.gender || '',
+      phone: user.phone || '',
       citizenship: user.citizenship || '', passport_number: user.passport_number || '',
       target_course_level: user.target_course_level || '', target_field: user.target_field || '',
       target_country: user.target_country || '', parent_name: user.parent_name || '',
@@ -152,6 +163,9 @@ export default function Profile() {
             <Input aria-label="Full name" value={f.full_name} onChange={set('full_name')} />
           </Item>
           <Item label="Email" locked value={user.email} />
+          <Item label="Phone number" editing={editing} value={user.phone || 'Add your phone number'}>
+            <Input aria-label="Phone number" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} placeholder="Use your own active number" />
+          </Item>
           <Item label="National ID" locked value={user.national_id} />
           <Item label="Date of birth" locked value={user.date_of_birth ? new Date(user.date_of_birth).toLocaleDateString() : ''} />
           <Item label="Gender" editing={editing} value={user.gender}>
