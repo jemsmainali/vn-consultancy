@@ -233,6 +233,8 @@ class PendingUserOut(BaseModel):
     full_name: str
     email: EmailStr
     role: UserRole
+    has_id_front: bool = False
+    has_id_back: bool = False
     created_at: datetime
 
     class Config:

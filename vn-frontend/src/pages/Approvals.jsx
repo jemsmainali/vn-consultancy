@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api'
+import { api, openIdPhoto } from '../api'
 import { Card, Btn, Err, Icon, PageHeader, StatusBadge, EmptyState, Avatar } from '../ui'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import ListSkeleton from '../components/ui/ListSkeleton'
@@ -54,6 +54,9 @@ export default function Approvals() {
                       <td data-label="Role"><StatusBadge tone="indigo">{ROLE[p.role]}</StatusBadge></td>
                       <td data-label="Registered" className="whitespace-nowrap">{new Date(p.created_at).toLocaleDateString()}</td>
                       <td className="ui-cell-actions">
+                        {p.has_id_front && <Btn type="button" variant="secondary" size="sm" onClick={() => openIdPhoto(p.id, 'front').catch((x) => setErr(x.message))}>ID front</Btn>}
+                        {p.has_id_back && <Btn type="button" variant="secondary" size="sm" onClick={() => openIdPhoto(p.id, 'back').catch((x) => setErr(x.message))}>ID back</Btn>}
+                        {!(p.has_id_front && p.has_id_back) && <span className="text-xs text-amber-800">ID photos missing</span>}
                         <Btn type="button" variant="success" size="sm" disabled={busyId === p.id} onClick={() => act(p.id, 'approve')}>
                           {busyId === p.id ? <span className="ui-spin" aria-hidden="true" /> : <Icon name="check" />}Approve
                         </Btn>

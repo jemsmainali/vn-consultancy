@@ -95,11 +95,13 @@ export default function Users() {
                           // The server refuses changes to staff accounts, so don't offer them.
                           <span className="text-xs text-navy/60">Managed by VN Group admin</span>
                         ) : (<>
-                          {u.has_id_photos && ['front', 'back'].map((side) => (
-                            <Btn key={side} type="button" size="sm" variant="secondary" onClick={() => openIdPhoto(u.id, side).catch((x) => setErr(x.message))}>
-                              ID {side}
-                            </Btn>
-                          ))}
+                          {u.has_id_front && (
+                            <Btn key="front" type="button" size="sm" variant="secondary" onClick={() => openIdPhoto(u.id, 'front').catch((x) => setErr(x.message))}>ID front</Btn>
+                          )}
+                          {u.has_id_back && (
+                            <Btn key="back" type="button" size="sm" variant="secondary" onClick={() => openIdPhoto(u.id, 'back').catch((x) => setErr(x.message))}>ID back</Btn>
+                          )}
+                          {u.role !== 'student' && !(u.has_id_front && u.has_id_back) && <span className="text-xs text-amber-800">ID photos missing</span>}
                           <Btn type="button" size="sm" variant={u.is_active ? 'danger' : 'secondary'} onClick={() => toggle(u)} disabled={busyId === u.id}>
                             {busyId === u.id && <span className="ui-spin" aria-hidden="true" />}
                             {u.is_active ? 'Deactivate' : 'Reactivate'}

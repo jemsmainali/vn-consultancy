@@ -209,8 +209,8 @@ export default function Register() {
         if (f.parent_email) formData.append('parent_email', f.parent_email)
       }
       formData.append('photo', photo)
-      if (idFront) formData.append('id_front', idFront)
-      if (idBack) formData.append('id_back', idBack)
+      if (showSignupIdPhotos && idFront) formData.append('id_front', idFront)
+      if (showSignupIdPhotos && idBack) formData.append('id_back', idBack)
 
       await api('/auth/register', { method: 'POST', body: formData })
       setF((value) => ({ ...value, ...EMPTY_BANK }))
