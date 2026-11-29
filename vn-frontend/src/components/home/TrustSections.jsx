@@ -14,19 +14,6 @@ function Icon({ name }) {
   return <svg className="trust-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
 
-// Shown only once VN Group's real registration details are filled in (siteContent.brand.registration).
-export function RegisteredStrip() {
-  const registration = siteContent.brand.registration
-  if (!registration || !siteContentReady(registration.name)) return null
-  const details = [siteContentReady(registration.authority) && registration.authority, siteContentReady(registration.number) && `Registration no. ${registration.number}`].filter(Boolean)
-  return <section className="trust-strip" aria-label="Company registration">
-    <div className="data-container trust-strip-inner">
-      <Icon name="badge" />
-      <p><strong>Registered company:</strong> {registration.name}{details.length > 0 && <> · {details.join(' · ')}</>}</p>
-    </div>
-  </section>
-}
-
 // Plain-language reminder built from the official payment notice already shown at sign-up.
 export function SafetyNotice() {
   const { whatsappNumber } = siteContent.contact
