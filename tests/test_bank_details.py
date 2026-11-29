@@ -12,6 +12,11 @@ from app.core.validation_errors import validation_errors_without_input
 
 
 class BankRegistrationSchemaTests(unittest.TestCase):
+    def setUp(self):
+        phone_patch = patch.object(settings, "REQUIRE_PHONE_AT_SIGNUP", False)
+        phone_patch.start()
+        self.addCleanup(phone_patch.stop)
+
     def payload(self, **overrides):
         values = {
             "full_name": "Example User",

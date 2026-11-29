@@ -212,7 +212,8 @@ class AccessControlTests(unittest.TestCase):
         fields = {key: value for key, value in fields.items() if value is not None}
         files = {"photo": ("p.png", PNG, "image/png")}
         if include_id_photos:
-            files.update({"id_front": ("f.png", PNG, "image/png"), "id_back": ("b.png", PNG, "image/png")})
+            sides = ("front", "back") if include_id_photos is True else include_id_photos
+            files.update({f"id_{side}": (f"{side}.png", PNG, "image/png") for side in sides})
         status, body = client.json("POST", "/auth/register", fields=fields, files=files)
         return fields["email"], status, body
 
@@ -684,10 +685,13 @@ class AccessControlTests(unittest.TestCase):
     def test_other_role_always_requires_both_id_photos(self):
         client = self.anon()
         with patch.object(settings, "REQUIRE_ID_PHOTOS_FOR_NON_STUDENTS", False):
-            _, status, body = self._register(client, "other-missing-ids", UserRole.other)
-            self.assertEqual(status, 422)
-            self.assertIn("id_front", json.dumps(body))
-            self.assertNotIn(PNG.decode("latin1"), json.dumps(body))
+            for missing_side in ("front", "back"):
+                supplied_side = "back" if missing_side == "front" else "front"
+                _, status, body = self._register(client, f"other-missing-{missing_side}", UserRole.other,
+                                                 id_photos=(supplied_side,))
+                self.assertEqual(status, 422)
+                self.assertIn(f"id_{missing_side}", json.dumps(body))
+                self.assertNotIn(PNG.decode("latin1"), json.dumps(body))
 
             key = Fernet.generate_key()
             bank = {
@@ -717,28 +721,31 @@ class AccessControlTests(unittest.TestCase):
         }
         client = self.anon()
         with patch.object(settings, "BANK_DATA_ENCRYPTION_KEY", key.decode("ascii")):
-            _, status, body = self._register(client, "other-nobank", UserRole.other)
+            _, status, body = self._register(client, "other-nobank", UserRole.other, id_photos=True)
             self.assertEqual(status, 422, body)
             self.assertNotIn("0012", json.dumps(body))
 
-            _, status, body = self._register(client, "other-badbank", UserRole.other, **{**bank, "bank_account_name": "<b>"})
+            _, status, body = self._register(client, "other-badbank", UserRole.other, id_photos=True,
+                                             **{**bank, "bank_account_name": "<b>"})
             self.assertEqual(status, 422, body)
 
-            _, status, body = self._register(client, "other-nophone", UserRole.other, **{**bank, "bank_nominee_phone": None})
+            _, status, body = self._register(client, "other-nophone", UserRole.other, id_photos=True,
+                                             **{**bank, "bank_nominee_phone": None})
             self.assertEqual(status, 422, body)
             self.assertEqual(body["detail"][0]["loc"][-1], "bank_nominee_phone")
 
             _, status, body = self._register(client, "parent-nobank", UserRole.parent)
             self.assertEqual(status, 201, body)
 
-            email, status, body = self._register(client, "other-bank", UserRole.other, **bank)
+            email, status, body = self._register(client, "other-bank", UserRole.other, id_photos=True, **bank)
         self.assertEqual(status, 201, body)
         self.assertFalse({"bank_account_name", "bank_name", "bank_account_number", "bank_nominee_name"} & set(body))
         self.assertNotIn("001234567890", json.dumps(body))
 
         async def stored():
             engine = _engine()
-            async with engine.connect() as conn:
+            async with engine.begin() as conn:
+                await conn.execute(text(f'SET LOCAL search_path TO "{SCHEMA}"'))
                 row = (await conn.execute(text(
                     "SELECT b.account_name, b.bank_name, b.account_number_encrypted, b.account_last4, b.nominee_name, b.nominee_phone "
                     "FROM user_bank_details b JOIN users u ON u.id = b.user_id WHERE u.email = :e"
