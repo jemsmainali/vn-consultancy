@@ -13,12 +13,16 @@ from app.core.config import settings
 from app.core.storage import get_storage
 
 CHUNK_BYTES = 64 * 1024
+MAX_IMAGE_UPLOAD_BYTES = settings.MAX_IMAGE_UPLOAD_BYTES
 
 
 async def validate_and_save_upload(
     file: UploadFile,
     subfolder: str = "documents",
     allowed_mimes: list[str] | None = None,
+    max_bytes: int | None = None,
+    too_large_status: int = 400,
+    safe_image_errors: bool = False,
 ) -> dict:
     """
     Reads the file in bounded chunks, verifies size + real MIME type, and writes it
@@ -30,7 +34,7 @@ async def validate_and_save_upload(
     Raises HTTPException(400) if the file fails validation.
     """
     allowed = allowed_mimes if allowed_mimes is not None else settings.allowed_mime_list
-    max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    upload_limit = max_bytes if max_bytes is not None else settings.MAX_UPLOAD_MB * 1024 * 1024
 
     # Read in small chunks and stop as soon as the limit is passed, so an oversized
     # upload is refused without ever being held in memory in full.
@@ -38,8 +42,10 @@ async def validate_and_save_upload(
     size = 0
     while chunk := await file.read(CHUNK_BYTES):
         size += len(chunk)
-        if size > max_bytes:
-            raise HTTPException(400, f"File exceeds {settings.MAX_UPLOAD_MB}MB limit")
+        if size > upload_limit:
+            if safe_image_errors:
+                raise HTTPException(too_large_status, "Each photo must be 5 MB or smaller.")
+            raise HTTPException(too_large_status, f"File exceeds {settings.MAX_UPLOAD_MB}MB limit")
         chunks.append(chunk)
     contents = b"".join(chunks)
 
@@ -49,6 +55,8 @@ async def validate_and_save_upload(
     # Sniff real content type from bytes - ignore whatever the client claims.
     detected_mime = magic.from_buffer(contents, mime=True)
     if detected_mime not in allowed:
+        if safe_image_errors:
+            raise HTTPException(400, "Unsupported image format.")
         raise HTTPException(
             400,
             f"File type '{detected_mime}' is not allowed. "

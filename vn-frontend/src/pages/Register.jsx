@@ -26,7 +26,7 @@ const GENDERS = ['Male', 'Female', 'Other']
 
 const COURSE_LEVELS = ["Bachelor's", "Master's", 'PhD', 'Diploma', 'Language Course', 'Other']
 
-const MAX_PHOTO_MB = 10 // keep in sync with backend MAX_UPLOAD_MB
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const REQUIRE_ID_PHOTOS = import.meta.env.VITE_REQUIRE_ID_PHOTOS === 'true'
 const REQUIRE_PHONE = import.meta.env.VITE_REQUIRE_PHONE === 'true'
 const NEPAL_PHONE = /^(?:9[78][0-9]{8}|\+9779[78][0-9]{8})$/
@@ -100,7 +100,7 @@ export default function Register() {
     setIdErr((v) => ({ ...v, [side]: '' }))
     if (!file) { setSide(null); return }
     if (!['image/jpeg', 'image/png'].includes(file.type)) return fail('Photo must be a JPEG or PNG image.')
-    if (file.size > MAX_PHOTO_MB * 1024 * 1024) return fail(`Photo must be under ${MAX_PHOTO_MB}MB.`)
+    if (file.size > MAX_IMAGE_BYTES) return fail('Each photo must be 5 MB or smaller.')
     setSide(file)
   }
 
@@ -111,8 +111,8 @@ export default function Register() {
     if (!['image/jpeg', 'image/png'].includes(file.type)) {
       setPhotoErr('Profile photo must be a JPEG or PNG image.'); e.target.value = ''; return
     }
-    if (file.size > MAX_PHOTO_MB * 1024 * 1024) {
-      setPhotoErr(`Profile photo must be under ${MAX_PHOTO_MB}MB.`); e.target.value = ''; return
+    if (file.size > MAX_IMAGE_BYTES) {
+      setPhotoErr('Each photo must be 5 MB or smaller.'); e.target.value = ''; return
     }
     setPhoto(file)
     setPreview(URL.createObjectURL(file))
@@ -259,7 +259,7 @@ export default function Register() {
             </div>
             <div className="auth-photo-body">
               <p className="auth-label" id="photo-label">Profile photo</p>
-              <p className="auth-hint" id="photo-hint">A clear, front-facing photo. JPEG or PNG, up to {MAX_PHOTO_MB}MB.</p>
+              <p className="auth-hint" id="photo-hint">A clear, front-facing photo. Each photo must be 5 MB or smaller.</p>
               <div className="auth-photo-actions">
                 <label className="auth-upload-btn">
                   <input
@@ -353,7 +353,7 @@ export default function Register() {
                 {idErr[side] && <p id={`id-${side}-error`} className="auth-field-error" role="alert">{idErr[side]}</p>}
               </div>
             ))}
-            <p className="auth-hint auth-field--span">JPEG or PNG, up to {MAX_PHOTO_MB}MB each. Make sure all four corners and the text are clear.</p>
+            <p className="auth-hint auth-field--span">Each photo must be 5 MB or smaller. Make sure all four corners and the text are clear.</p>
           </div>
         </Section>}
 

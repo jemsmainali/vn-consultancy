@@ -43,7 +43,7 @@ from app.schemas.user import (
 from app.schemas.token import TokenPair
 from app.api.deps import get_current_user, get_signed_in_user, require_role, session_is_revoked
 from app.core.storage import StorageMissing, get_storage, guess_media_type
-from app.utils.file_validation import validate_and_save_upload
+from app.utils.file_validation import MAX_IMAGE_UPLOAD_BYTES, validate_and_save_upload
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 limiter = Limiter(key_func=client_ip)
@@ -267,12 +267,18 @@ async def register(
             "nominee_phone": payload.bank_nominee_phone,
         }
 
-    saved = await validate_and_save_upload(photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES)
+    saved = await validate_and_save_upload(
+        photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES,
+        max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+    )
     saved_ids: dict[str, dict] = {}
     try:
         for side, upload in (("front", id_front), ("back", id_back)):
             if upload is not None:
-                saved_ids[side] = await validate_and_save_upload(upload, subfolder="id_documents", allowed_mimes=PROFILE_PHOTO_MIMES)
+                saved_ids[side] = await validate_and_save_upload(
+                    upload, subfolder="id_documents", allowed_mimes=PROFILE_PHOTO_MIMES,
+                    max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+                )
     except Exception:
         # A bad ID photo: don't leave the files already stored for this attempt behind.
         await _remove_profile_photo(saved["stored_filename"])
@@ -828,7 +834,10 @@ async def update_my_photo(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    saved = await validate_and_save_upload(photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES)
+    saved = await validate_and_save_upload(
+        photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES,
+        max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+    )
 
     old_filename = current_user.profile_image
     current_user.profile_image = saved["stored_filename"]

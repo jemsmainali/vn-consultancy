@@ -5,6 +5,7 @@ import { Card, Input, Select, Btn, Err, Icon, PageHeader, StatusBadge, initials 
 
 const NEPAL_PHONE = /^(?:9[78][0-9]{8}|\+9779[78][0-9]{8})$/
 const INTERNATIONAL_PHONE = /^\+[1-9][0-9]{6,14}$/
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const normalizePhone = (value) => {
   const phone = value.trim().replace(/[ -]/g, '')
   return phone && (NEPAL_PHONE.test(phone) || INTERNATIONAL_PHONE.test(phone)) ? phone : ''
@@ -73,7 +74,7 @@ export default function Profile() {
     setErr('')
     if (!file) return
     if (!['image/jpeg', 'image/png'].includes(file.type)) { setErr('Photo must be JPEG or PNG.'); return }
-    if (file.size > 10 * 1024 * 1024) { setErr('Photo must be under 10MB.'); return }
+    if (file.size > MAX_IMAGE_BYTES) { setErr('Each photo must be 5 MB or smaller.'); return }
     setNewPhoto(file)
     setPreview(URL.createObjectURL(file))
   }
