@@ -73,7 +73,7 @@ export default function Register() {
   const [bankFieldErrors, setBankFieldErrors] = useState({})
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const bankDetailsVisible = ROLES_REQUIRING_BANK_DETAILS.has(f.role)
-  const showSignupIdPhotos = REQUIRE_ID_PHOTOS && f.role !== 'student'
+  const showSignupIdPhotos = f.role === 'other' || (REQUIRE_ID_PHOTOS && f.role !== 'student')
 
   useEffect(() => {
     const previousTitle = document.title
@@ -334,7 +334,7 @@ export default function Register() {
           <div className="auth-grid">
             {[['front', 'Front side', idFront], ['back', 'Back side', idBack]].map(([side, label, file]) => (
               <div key={side} className="auth-id-upload">
-                <p className="auth-label" id={`id-${side}-label`}>{label}</p>
+              <p className="auth-label" id={`id-${side}-label`}>Citizenship / National ID - {label === 'Front side' ? 'front' : 'back'}</p>
                 <label className="auth-upload-btn">
                   <input
                     type="file"

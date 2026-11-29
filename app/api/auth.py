@@ -29,7 +29,7 @@ from app.core.security import (
     decode_token,
     hash_token,
 )
-from app.models.user import User, UserRole, ROLES_REQUIRING_ID
+from app.models.user import User, UserRole, ROLES_ALWAYS_REQUIRING_ID, ROLES_REQUIRING_ID
 from app.models.otp import EmailOTP
 from app.models.revoked_token import RevokedToken
 from app.models.email_verification import EmailVerificationToken
@@ -203,6 +203,14 @@ async def register(
     id_back: UploadFile | None = File(None),
     db: AsyncSession = Depends(get_db),
 ):
+    require_id_photos = role in ROLES_ALWAYS_REQUIRING_ID or (
+        settings.REQUIRE_ID_PHOTOS_FOR_NON_STUDENTS and role in ROLES_REQUIRING_ID
+    )
+    if require_id_photos:
+        for field_name, upload in (("id_front", id_front), ("id_back", id_back)):
+            if upload is None:
+                raise HTTPException(422, f"{field_name} is required.")
+
     try:
         payload = UserCreate(
             full_name=full_name,
@@ -246,10 +254,6 @@ async def register(
 
     if not await email_can_receive_mail(payload.email):
         raise HTTPException(400, "Please use a real email address you can open. We'll send a code to it to confirm it's yours.")
-
-    require_id_photos = settings.REQUIRE_ID_PHOTOS_FOR_NON_STUDENTS and payload.role in ROLES_REQUIRING_ID
-    if require_id_photos and (id_front is None or id_back is None):
-        raise HTTPException(422, "Both sides of your citizenship or national ID photo are required.")
 
     # Everything that can be wrong with the submitted details is reported before the duplicate checks,
     # and a duplicate gets the same answer as a new sign-up, so the form can't be used to discover accounts.

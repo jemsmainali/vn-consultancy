@@ -215,7 +215,7 @@ export default function Profile() {
             return <div className="profile-item" key={side}>
               <strong>Citizenship/NID {side}</strong>
               {src ? <img className="profile-id-preview" src={src} alt={`Citizenship/NID ${side} preview`} /> : <p>{hasPhoto ? 'Photo preview unavailable.' : 'No photo uploaded.'}</p>}
-              {REQUIRE_ID_PHOTOS && user.role !== 'student' && !hasPhoto && <p className="auth-hint">Required</p>}
+              {(user.role === 'other' || (REQUIRE_ID_PHOTOS && user.role !== 'student')) && !hasPhoto && <p className="auth-hint">Required</p>}
               {editing && <label className="ui-btn ui-btn--secondary profile-photo-btn">
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onIdPhoto(side)} className="sr-only" />
                 <Icon name="upload" />{src ? 'Replace photo' : 'Upload photo'}

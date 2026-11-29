@@ -18,8 +18,9 @@ class UserRole(str, enum.Enum):
     agent = "agent"
 
 
-# Every account type that needs identity review; students are intentionally excluded.
+# Every non-student account type that can be required to provide ID photos.
 ROLES_REQUIRING_ID = frozenset(role for role in UserRole if role != UserRole.student)
+ROLES_ALWAYS_REQUIRING_ID = {UserRole.other}
 
 
 class User(Base):

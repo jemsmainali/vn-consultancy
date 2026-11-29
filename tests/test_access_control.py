@@ -616,6 +616,8 @@ class AccessControlTests(unittest.TestCase):
         self.assertEqual(status, 201, body)
         no_ids = self._sql("SELECT id_front_image, id_back_image FROM users WHERE email = :e", e=email)[0]
         self.assertEqual(no_ids, (None, None))
+        _, status, body = self._register(client, "parent-ids-off", UserRole.parent)
+        self.assertEqual(status, 201, body)
 
         # With the flag enabled, students still do not need IDs; non-students need both.
         with patch.object(settings, "REQUIRE_ID_PHOTOS_FOR_NON_STUDENTS", True):
@@ -623,7 +625,7 @@ class AccessControlTests(unittest.TestCase):
             self.assertEqual(status, 201, body)
             missing_email, status, body = self._register(client, "parent-no-ids", UserRole.parent)
             self.assertEqual(status, 422, body)
-            self.assertTrue("id_front" not in json.dumps(body) and "id_back" not in json.dumps(body))
+            self.assertIn("id_front", json.dumps(body))
             self.assertEqual(self._sql("SELECT count(*) FROM users WHERE email = :e", e=missing_email)[0][0], 0)
             email, status, body = self._register(client, "parent-with-ids", UserRole.parent, id_photos=True,
                                                  referred_by="  Ram   Sharma ")
@@ -660,6 +662,31 @@ class AccessControlTests(unittest.TestCase):
         stored_bytes = (Path(self.upload_dir) / "id_documents" / user_file).read_bytes()
         self.assertTrue(stored_bytes.startswith(b"VNENC1"))
         self.assertTrue(not stored_bytes.startswith(b"\xff\xd8"))
+
+    def test_other_role_always_requires_both_id_photos(self):
+        client = self.anon()
+        with patch.object(settings, "REQUIRE_ID_PHOTOS_FOR_NON_STUDENTS", False):
+            _, status, body = self._register(client, "other-missing-ids", UserRole.other)
+            self.assertEqual(status, 422)
+            self.assertIn("id_front", json.dumps(body))
+            self.assertNotIn(PNG.decode("latin1"), json.dumps(body))
+
+            key = Fernet.generate_key()
+            bank = {
+                "bank_account_name": "Test Account",
+                "bank_name": "Test Bank",
+                "bank_account_number": "001234567890",
+                "bank_nominee_name": "Test Nominee",
+                "bank_nominee_phone": "+977 9812-345678",
+            }
+            with patch.object(settings, "BANK_DATA_ENCRYPTION_KEY", key.decode("ascii")):
+                email, status, body = self._register(client, "other-with-ids", UserRole.other,
+                                                     id_photos=True, **bank)
+            self.assertEqual(status, 201, body)
+            self.assertTrue(all(self._sql(
+                "SELECT id_front_image IS NOT NULL AND id_back_image IS NOT NULL FROM users WHERE email = :e",
+                e=email,
+            )[0]))
 
     def test_other_signup_stores_encrypted_bank_details(self):
         key = Fernet.generate_key()
