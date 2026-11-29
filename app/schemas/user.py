@@ -184,6 +184,8 @@ class UserOut(BaseModel):
     parent_phone: Optional[str] = None
     parent_email: Optional[EmailStr] = None
     phone: Optional[str] = None
+    has_id_front: bool = False
+    has_id_back: bool = False
     is_active: bool
     is_verified: bool
     is_approved: bool
@@ -245,6 +247,8 @@ class StaffUserOut(BaseModel):
     is_active: bool
     is_approved: bool
     has_id_photos: bool = False
+    has_id_front: bool = False
+    has_id_back: bool = False
     created_at: datetime
 
     class Config:

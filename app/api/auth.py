@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from app.core.config import settings
 from app.core.bank_data import encrypt_bank_account_number
+from app.core.id_files import decrypt_id_file
 from app.core.database import get_db
 from app.core import login_throttle
 from app.core.email_check import email_can_receive_mail
@@ -53,7 +54,7 @@ ROLES_AWAITING_APPROVAL_AT_SIGNUP = (UserRole.principal, UserRole.agent)
 # Staff can approve or reject these. consultancy_staff stays for staff accounts created before STAFF_EMAILS.
 ROLES_NEEDING_APPROVAL = (*ROLES_AWAITING_APPROVAL_AT_SIGNUP, UserRole.consultancy_staff)
 RESEND_COOLDOWN_SECONDS = 60
-PROFILE_PHOTO_MIMES = ["image/jpeg", "image/png"]
+PROFILE_PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"]
 USER_LIST_PAGE_SIZE = 20
 
 
@@ -270,6 +271,7 @@ async def register(
     saved = await validate_and_save_upload(
         photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES,
         max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+        reencode_image=True,
     )
     saved_ids: dict[str, dict] = {}
     try:
@@ -278,6 +280,7 @@ async def register(
                 saved_ids[side] = await validate_and_save_upload(
                     upload, subfolder="id_documents", allowed_mimes=PROFILE_PHOTO_MIMES,
                     max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+                    reencode_image=True, encrypt_at_rest=True,
                 )
     except Exception:
         # A bad ID photo: don't leave the files already stored for this attempt behind.
@@ -788,30 +791,54 @@ async def update_me(
     return current_user
 
 
-@router.get("/{user_id}/id-photo/{side}")
-async def get_user_id_photo(
-    user_id: uuid.UUID,
-    side: str,
-    current_user: User = Depends(require_role(UserRole.consultancy_staff)),
-    db: AsyncSession = Depends(get_db),
-):
-    """Staff-only: the citizenship / National ID card photo (front or back) a person uploaded at sign-up."""
+_PRIVATE_IMAGE_HEADERS = {
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "sandbox; default-src 'none'",
+}
+
+
+@router.get("/me/id-photo/{side}")
+async def get_my_id_photo(side: str, current_user: User = Depends(get_current_user)):
     if side not in ("front", "back"):
         raise HTTPException(404, "Not found")
-    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
-    stored = (user.id_front_image if side == "front" else user.id_back_image) if user else None
+    stored = current_user.id_front_image if side == "front" else current_user.id_back_image
     if not stored:
         raise HTTPException(404, "No ID photo on file")
-    db.add(AuditLog(actor_id=current_user.id, action="id_photo_viewed", target_id=user.id, detail=side))
-    await db.commit()
     try:
-        return await get_storage().response(
-            "id_documents", stored,
-            media_type=guess_media_type(stored),
-            headers={"Cache-Control": "private, no-store"},
-        )
+        content = decrypt_id_file(await get_storage().read("id_documents", stored))
+        return Response(content=content, media_type=guess_media_type(stored) or "image/jpeg", headers=_PRIVATE_IMAGE_HEADERS)
     except StorageMissing:
         raise HTTPException(404, "ID photo file is missing on the server")
+
+
+@router.post("/me/id-photo/{side}", response_model=UserOut)
+async def update_my_id_photo(
+    side: str,
+    photo: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if side not in ("front", "back"):
+        raise HTTPException(404, "Not found")
+    saved = await validate_and_save_upload(
+        photo, subfolder="id_documents", allowed_mimes=PROFILE_PHOTO_MIMES,
+        max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+        reencode_image=True, encrypt_at_rest=True,
+    )
+    field = "id_front_image" if side == "front" else "id_back_image"
+    old_name = getattr(current_user, field)
+    setattr(current_user, field, saved["stored_filename"])
+    try:
+        await db.commit()
+        await db.refresh(current_user)
+    except Exception:
+        await db.rollback()
+        await _remove_id_photo(saved["stored_filename"])
+        raise
+    if old_name:
+        await _remove_id_photo(old_name)
+    return current_user
 
 
 @router.get("/me/photo")
@@ -837,6 +864,7 @@ async def update_my_photo(
     saved = await validate_and_save_upload(
         photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES,
         max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+        reencode_image=True,
     )
 
     old_filename = current_user.profile_image
@@ -848,3 +876,26 @@ async def update_my_photo(
         await get_storage().delete("profile_photos", old_filename)
 
     return current_user
+
+
+@router.get("/{user_id}/id-photo/{side}")
+async def get_user_id_photo(
+    user_id: uuid.UUID,
+    side: str,
+    current_user: User = Depends(require_role(UserRole.consultancy_staff)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Staff-only: the citizenship / National ID card photo (front or back) a person uploaded."""
+    if side not in ("front", "back"):
+        raise HTTPException(404, "Not found")
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    stored = (user.id_front_image if side == "front" else user.id_back_image) if user else None
+    if not stored:
+        raise HTTPException(404, "No ID photo on file")
+    db.add(AuditLog(actor_id=current_user.id, action="id_photo_viewed", target_id=user.id, detail=side))
+    await db.commit()
+    try:
+        content = decrypt_id_file(await get_storage().read("id_documents", stored))
+        return Response(content=content, media_type=guess_media_type(stored) or "image/jpeg", headers=_PRIVATE_IMAGE_HEADERS)
+    except StorageMissing:
+        raise HTTPException(404, "ID photo file is missing on the server")

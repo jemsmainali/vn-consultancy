@@ -99,7 +99,7 @@ export default function Register() {
     const fail = (msg) => { setIdErr((v) => ({ ...v, [side]: msg })); setSide(null); e.target.value = '' }
     setIdErr((v) => ({ ...v, [side]: '' }))
     if (!file) { setSide(null); return }
-    if (!['image/jpeg', 'image/png'].includes(file.type)) return fail('Photo must be a JPEG or PNG image.')
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return fail('Photo must be JPEG, PNG or WebP.')
     if (file.size > MAX_IMAGE_BYTES) return fail('Each photo must be 5 MB or smaller.')
     setSide(file)
   }
@@ -108,8 +108,8 @@ export default function Register() {
     const file = e.target.files?.[0]
     setPhotoErr('')
     if (!file) { setPhoto(null); setPreview(null); return }
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      setPhotoErr('Profile photo must be a JPEG or PNG image.'); e.target.value = ''; return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPhotoErr('Profile photo must be JPEG, PNG or WebP.'); e.target.value = ''; return
     }
     if (file.size > MAX_IMAGE_BYTES) {
       setPhotoErr('Each photo must be 5 MB or smaller.'); e.target.value = ''; return
@@ -259,12 +259,12 @@ export default function Register() {
             </div>
             <div className="auth-photo-body">
               <p className="auth-label" id="photo-label">Profile photo</p>
-              <p className="auth-hint" id="photo-hint">A clear, front-facing photo. Each photo must be 5 MB or smaller.</p>
+              <p className="auth-hint" id="photo-hint">JPEG, PNG or WebP. Each photo must be 5 MB or smaller.</p>
               <div className="auth-photo-actions">
                 <label className="auth-upload-btn">
                   <input
                     type="file"
-                    accept="image/jpeg,image/png"
+                    accept="image/jpeg,image/png,image/webp"
                     required
                     onChange={onPhoto}
                     className="sr-only"
@@ -353,7 +353,7 @@ export default function Register() {
                 {idErr[side] && <p id={`id-${side}-error`} className="auth-field-error" role="alert">{idErr[side]}</p>}
               </div>
             ))}
-            <p className="auth-hint auth-field--span">Each photo must be 5 MB or smaller. Make sure all four corners and the text are clear.</p>
+            <p className="auth-hint auth-field--span">JPEG, PNG or WebP. Each photo must be 5 MB or smaller. Make sure all four corners and the text are clear.</p>
           </div>
         </Section>}
 

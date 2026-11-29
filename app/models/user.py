@@ -71,6 +71,14 @@ class User(Base):
         return bool(self.id_front_image and self.id_back_image)
 
     @property
+    def has_id_front(self) -> bool:
+        return bool(self.id_front_image)
+
+    @property
+    def has_id_back(self) -> bool:
+        return bool(self.id_back_image)
+
+    @property
     def status(self) -> str:
         """"disabled" (deactivated or rejected), "unverified", "pending" (waiting for staff approval) or "active"."""
         if not self.is_active:

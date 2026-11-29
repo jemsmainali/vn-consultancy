@@ -5,15 +5,50 @@ and generates a safe random name to store it under.
 """
 import os
 import uuid
+from io import BytesIO
+import warnings
 
 import magic
 from fastapi import UploadFile, HTTPException
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.core.config import settings
+from app.core.id_files import encrypt_id_file
 from app.core.storage import get_storage
 
 CHUNK_BYTES = 64 * 1024
 MAX_IMAGE_UPLOAD_BYTES = settings.MAX_IMAGE_UPLOAD_BYTES
+MAX_IMAGE_DIMENSION = 6000
+MAX_REENCODED_IMAGE_DIMENSION = 2000
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_DIMENSION * MAX_IMAGE_DIMENSION
+
+
+def _reencode_image(contents: bytes) -> bytes:
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(contents)) as source:
+                if source.width > MAX_IMAGE_DIMENSION or source.height > MAX_IMAGE_DIMENSION:
+                    raise HTTPException(400, "Image dimensions are too large.")
+                source.load()
+                oriented = ImageOps.exif_transpose(source)
+                if oriented.mode in ("RGBA", "LA") or "transparency" in oriented.info:
+                    rgba = oriented.convert("RGBA")
+                    clean = Image.new("RGB", rgba.size, (255, 255, 255))
+                    clean.paste(rgba, mask=rgba.getchannel("A"))
+                else:
+                    clean = oriented.convert("RGB")
+                clean.thumbnail(
+                    (MAX_REENCODED_IMAGE_DIMENSION, MAX_REENCODED_IMAGE_DIMENSION),
+                    Image.Resampling.LANCZOS,
+                )
+                output = BytesIO()
+                clean.save(output, format="JPEG", quality=85, optimize=True)
+                return output.getvalue()
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise HTTPException(400, "The image could not be decoded.") from None
 
 
 async def validate_and_save_upload(
@@ -23,6 +58,8 @@ async def validate_and_save_upload(
     max_bytes: int | None = None,
     too_large_status: int = 400,
     safe_image_errors: bool = False,
+    reencode_image: bool = False,
+    encrypt_at_rest: bool = False,
 ) -> dict:
     """
     Reads the file in bounded chunks, verifies size + real MIME type, and writes it
@@ -63,6 +100,10 @@ async def validate_and_save_upload(
             f"Allowed: {', '.join(allowed)}",
         )
 
+    if reencode_image:
+        contents = _reencode_image(contents)
+        detected_mime = "image/jpeg"
+
     ext_map = {
         "application/pdf": ".pdf",
         "image/jpeg": ".jpg",
@@ -76,7 +117,8 @@ async def validate_and_save_upload(
     # what prevents path traversal (e.g. "../../etc/passwd") and collisions.
     stored_filename = f"{uuid.uuid4().hex}{ext}"
 
-    await get_storage().save(subfolder, stored_filename, contents, detected_mime)
+    stored_contents = encrypt_id_file(contents) if encrypt_at_rest else contents
+    await get_storage().save(subfolder, stored_filename, stored_contents, detected_mime)
 
     return {
         "stored_filename": stored_filename,
