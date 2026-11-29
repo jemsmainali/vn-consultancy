@@ -13,6 +13,7 @@ import '../../success-stories.css'
 const complete = (story) => story.permitted === true && [story.name, story.university, story.country, story.quote, story.photo?.src, story.photo?.alt].every(siteContentReady)
 
 const AUTOPLAY_MS = 5500
+const REMOVED_STORY_PHOTO_IDS = new Set(['visa-usa-sanjeev-tamang', 'visa-usa-bishal-deula'])
 const perViewNow = () => {
   if (typeof window === 'undefined' || !window.matchMedia) return 3
   if (window.matchMedia('(max-width: 640px)').matches) return 1
@@ -76,7 +77,10 @@ export default function SuccessStories() {
     return () => controller.abort()
   }, [])
 
-  const posters = useMemo(() => [...managed, ...galleryPhotos.filter((photo) => photo.category === 'visa')], [managed])
+  const posters = useMemo(() => [
+    ...managed,
+    ...galleryPhotos.filter((photo) => photo.category === 'visa'),
+  ].filter((photo) => !REMOVED_STORY_PHOTO_IDS.has(photo.id)), [managed])
   const items = useMemo(() => {
     const toItem = (photo, index) => {
       const match = /^visa-(australia|usa)-/.exec(photo.id)
