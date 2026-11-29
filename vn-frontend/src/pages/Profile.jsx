@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth'
-import { fetchMyPhoto, updateProfile, uploadProfilePhoto } from '../api'
+import { fetchMyIdPhoto, fetchMyPhoto, updateProfile, uploadMyIdPhoto, uploadProfilePhoto } from '../api'
 import { Card, Input, Select, Btn, Err, Icon, PageHeader, StatusBadge, initials } from '../ui'
 
 const NEPAL_PHONE = /^(?:9[78][0-9]{8}|\+9779[78][0-9]{8})$/
 const INTERNATIONAL_PHONE = /^\+[1-9][0-9]{6,14}$/
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const REQUIRE_ID_PHOTOS = import.meta.env.VITE_REQUIRE_ID_PHOTOS === 'true'
 const normalizePhone = (value) => {
   const phone = value.trim().replace(/[ -]/g, '')
   return phone && (NEPAL_PHONE.test(phone) || INTERNATIONAL_PHONE.test(phone)) ? phone : ''
@@ -36,6 +38,7 @@ function Item({ label, editing, children, value, locked = false, span = false })
 export default function Profile() {
   const { user, refresh } = useAuth()
   const [photoUrl, setPhotoUrl] = useState(null)
+  const [idPhotoUrls, setIdPhotoUrls] = useState({ front: null, back: null })
   const [editing, setEditing] = useState(false)
   const [f, setF] = useState({
     full_name: '', gender: '', citizenship: '', passport_number: '', phone: '',
@@ -44,10 +47,35 @@ export default function Profile() {
   })
   const [newPhoto, setNewPhoto] = useState(null)
   const [preview, setPreview] = useState(null)
+  const [newIdPhotos, setNewIdPhotos] = useState({ front: null, back: null })
+  const [idPreviews, setIdPreviews] = useState({ front: null, back: null })
+  const fetchedImageUrls = useRef(new Set())
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => { fetchMyPhoto().then(setPhotoUrl) }, [])
+  useEffect(() => {
+    let active = true
+    Promise.all([fetchMyPhoto(), fetchMyIdPhoto('front'), fetchMyIdPhoto('back')]).then((urls) => {
+      if (!active) {
+        urls.filter(Boolean).forEach((url) => URL.revokeObjectURL(url))
+        return
+      }
+      urls.filter(Boolean).forEach((url) => fetchedImageUrls.current.add(url))
+      setPhotoUrl(urls[0])
+      setIdPhotoUrls({ front: urls[1], back: urls[2] })
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+  useEffect(() => () => {
+    fetchedImageUrls.current.forEach((url) => URL.revokeObjectURL(url))
+    fetchedImageUrls.current.clear()
+  }, [])
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+  useEffect(() => () => {
+    Object.values(idPreviews).filter(Boolean).forEach((url) => URL.revokeObjectURL(url))
+  }, [idPreviews])
   useEffect(() => {
     if (user) {
       setF({
@@ -73,10 +101,20 @@ export default function Profile() {
     const file = e.target.files?.[0]
     setErr('')
     if (!file) return
-    if (!['image/jpeg', 'image/png'].includes(file.type)) { setErr('Photo must be JPEG or PNG.'); return }
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) { setErr('Photo must be JPEG, PNG or WebP.'); return }
     if (file.size > MAX_IMAGE_BYTES) { setErr('Each photo must be 5 MB or smaller.'); return }
     setNewPhoto(file)
     setPreview(URL.createObjectURL(file))
+  }
+
+  const onIdPhoto = (side) => (e) => {
+    const file = e.target.files?.[0]
+    setErr('')
+    if (!file) return
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) { setErr('Photo must be JPEG, PNG or WebP.'); e.target.value = ''; return }
+    if (file.size > MAX_IMAGE_BYTES) { setErr('Each photo must be 5 MB or smaller.'); e.target.value = ''; return }
+    setNewIdPhotos((current) => ({ ...current, [side]: file }))
+    setIdPreviews((current) => ({ ...current, [side]: URL.createObjectURL(file) }))
   }
 
   const save = async () => {
@@ -97,9 +135,20 @@ export default function Profile() {
         parent_email: f.parent_email || null,
       })
       if (newPhoto) await uploadProfilePhoto(newPhoto)
+      if (newIdPhotos.front) await uploadMyIdPhoto('front', newIdPhotos.front)
+      if (newIdPhotos.back) await uploadMyIdPhoto('back', newIdPhotos.back)
       await refresh()
-      if (newPhoto) setPhotoUrl(await fetchMyPhoto())
-      setNewPhoto(null); setPreview(null); setEditing(false)
+      if (newPhoto || newIdPhotos.front || newIdPhotos.back) {
+        const [nextPhotoUrl, nextFrontUrl, nextBackUrl] = await Promise.all([
+          newPhoto ? fetchMyPhoto() : Promise.resolve(photoUrl),
+          newIdPhotos.front ? fetchMyIdPhoto('front') : Promise.resolve(idPhotoUrls.front),
+          newIdPhotos.back ? fetchMyIdPhoto('back') : Promise.resolve(idPhotoUrls.back),
+        ])
+        ;[nextPhotoUrl, nextFrontUrl, nextBackUrl].filter(Boolean).forEach((url) => fetchedImageUrls.current.add(url))
+        setPhotoUrl(nextPhotoUrl)
+        setIdPhotoUrls({ front: nextFrontUrl, back: nextBackUrl })
+      }
+      setNewPhoto(null); setPreview(null); setNewIdPhotos({ front: null, back: null }); setIdPreviews({ front: null, back: null }); setEditing(false)
     } catch (x) { setErr(x.message) }
     setBusy(false)
   }
@@ -113,7 +162,7 @@ export default function Profile() {
       target_country: user.target_country || '', parent_name: user.parent_name || '',
       parent_phone: user.parent_phone || '', parent_email: user.parent_email || '',
     })
-    setNewPhoto(null); setPreview(null); setErr(''); setEditing(false)
+    setNewPhoto(null); setPreview(null); setNewIdPhotos({ front: null, back: null }); setIdPreviews({ front: null, back: null }); setErr(''); setEditing(false)
   }
 
   const showStudy = user.role === 'student' || user.target_course_level || user.target_field || user.target_country
@@ -145,10 +194,35 @@ export default function Profile() {
           </div>
           {editing && (
             <label className="ui-btn ui-btn--secondary profile-photo-btn">
-              <input type="file" accept="image/jpeg,image/png" onChange={onPhoto} className="sr-only" />
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto} className="sr-only" />
               <Icon name="upload" />{avatar ? 'Change photo' : 'Add photo'}
             </label>
           )}
+        </div>
+      </Card>
+
+      <Card>
+        <div className="ui-section-head">
+          <div>
+            <h2 className="ui-section-title">Citizenship/NID photos</h2>
+            <p className="ui-section-text">Only you and authorised VN Group staff can view these private photos.</p>
+          </div>
+        </div>
+        <div className="profile-grid">
+          {['front', 'back'].map((side) => {
+            const src = idPreviews[side] || idPhotoUrls[side]
+            const hasPhoto = side === 'front' ? user.has_id_front : user.has_id_back
+            return <div className="profile-item" key={side}>
+              <strong>Citizenship/NID {side}</strong>
+              {src ? <img className="profile-id-preview" src={src} alt={`Citizenship/NID ${side} preview`} /> : <p>{hasPhoto ? 'Photo preview unavailable.' : 'No photo uploaded.'}</p>}
+              {REQUIRE_ID_PHOTOS && user.role !== 'student' && !hasPhoto && <p className="auth-hint">Required</p>}
+              {editing && <label className="ui-btn ui-btn--secondary profile-photo-btn">
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onIdPhoto(side)} className="sr-only" />
+                <Icon name="upload" />{src ? 'Replace photo' : 'Upload photo'}
+              </label>}
+              {newIdPhotos[side] && <p className="auth-hint">Each photo must be 5 MB or smaller.</p>}
+            </div>
+          })}
         </div>
       </Card>
 

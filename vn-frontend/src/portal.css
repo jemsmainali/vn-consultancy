@@ -302,6 +302,7 @@ a.ui-btn, a.ui-btn:hover { text-decoration: none !important; }
 .profile-hero { position: relative; overflow: hidden; }
 .profile-hero-band { height: 6.5rem; background: radial-gradient(120% 140% at 0% 0%, rgb(201 164 92 / .35), transparent 55%), linear-gradient(120deg, var(--vn-navy), var(--vn-navy-2)); }
 .profile-hero-body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 1.5rem; padding: 0 1.5rem 1.5rem; }
+.profile-id-preview { display: block; width: min(100%, 22rem); max-height: 14rem; margin: .75rem 0; border: 1px solid var(--vn-line); border-radius: 10px; object-fit: contain; background: var(--vn-soft); }
 .profile-avatar { position: relative; display: grid; width: 7rem; height: 7rem; flex: none; place-items: center; margin-top: -3.5rem; overflow: hidden; border: 4px solid #fff; border-radius: 999px; color: var(--vn-navy); background: linear-gradient(135deg, #f3e7cb, #e4ebf5); box-shadow: 0 0 0 1px var(--vn-gold), 0 12px 28px -14px rgb(16 37 68 / .55); font-size: 2rem; font-weight: 700; }
 .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .profile-identity { min-width: 0; flex: 1; }

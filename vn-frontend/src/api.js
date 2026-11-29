@@ -77,12 +77,28 @@ export async function fetchMyPhoto() {
   }
 }
 
+export async function fetchMyIdPhoto(side) {
+  try {
+    const res = await fetch(API_BASE + `/auth/me/id-photo/${side}`, { credentials: 'include' })
+    if (!res.ok) return null
+    return URL.createObjectURL(await res.blob())
+  } catch {
+    return null
+  }
+}
+
 export const updateProfile = (data) => api('/auth/me', { method: 'PATCH', json: data })
 
 export function uploadProfilePhoto(file) {
   const formData = new FormData()
   formData.append('photo', file)
   return api('/auth/me/photo', { method: 'POST', body: formData })
+}
+
+export function uploadMyIdPhoto(side, file) {
+  const formData = new FormData()
+  formData.append('photo', file)
+  return api(`/auth/me/id-photo/${side}`, { method: 'POST', body: formData })
 }
 
 // --- Upload with real progress events (fetch doesn't reliably expose upload progress) ---
