@@ -8,6 +8,7 @@ const INTERNATIONAL_PHONE = /^\+[1-9][0-9]{6,14}$/
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const REQUIRE_ID_PHOTOS = import.meta.env.VITE_REQUIRE_ID_PHOTOS === 'true'
+const REQUIRE_PHONE = import.meta.env.VITE_REQUIRE_PHONE !== 'false'
 const normalizePhone = (value) => {
   const phone = value.trim().replace(/[ -]/g, '')
   return phone && (NEPAL_PHONE.test(phone) || INTERNATIONAL_PHONE.test(phone)) ? phone : ''
@@ -239,6 +240,7 @@ export default function Profile() {
           </Item>
           <Item label="Email" locked value={user.email} />
           <Item label="Phone number" editing={editing} value={user.phone || 'Add your phone number'}>
+            {REQUIRE_PHONE && !user.phone && <p className="auth-hint">Add your phone number to your profile.</p>}
             <Input aria-label="Phone number" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} placeholder="Use your own active number" />
           </Item>
           <Item label="National ID" locked value={user.national_id} />

@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     # No longer read: "other" signups always need bank details. Kept so existing .env files still load.
     REQUIRE_BANK_DETAILS_FOR_NON_STUDENTS: bool = False
     BANK_DATA_ENCRYPTION_KEY: str = ""
-    REQUIRE_PHONE_AT_SIGNUP: bool = False
+    REQUIRE_PHONE_AT_SIGNUP: bool = True
     REQUIRE_ID_PHOTOS_FOR_NON_STUDENTS: bool = False
     ID_FILES_ENCRYPTION_KEY: str = ""
     MAX_IMAGE_UPLOAD_BYTES: int = 5 * 1024 * 1024

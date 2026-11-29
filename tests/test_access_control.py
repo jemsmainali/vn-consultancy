@@ -584,23 +584,41 @@ class AccessControlTests(unittest.TestCase):
         self.assertEqual(status, 201, body)
         self.assertEqual(self._sql("SELECT count(*) FROM users WHERE phone = :p", p=stored)[0][0], 2)
 
-        invalid_phone = "not-a-phone-9812345678"
+        invalid_phone = "invalid-phone-value"
         _, status, body = self._register(client, "bad-phone", UserRole.student, phone=invalid_phone)
         self.assertEqual(status, 422)
         self.assertTrue(invalid_phone not in json.dumps(body))
 
         with patch.object(settings, "REQUIRE_PHONE_AT_SIGNUP", True):
-            _, status, body = self._register(client, "required-phone-missing", UserRole.student)
-            self.assertEqual(status, 422)
-            self.assertTrue("phone" not in json.dumps(body).lower() or "Enter your phone number." in json.dumps(body))
-            _, status, body = self._register(client, "required-phone-bad", UserRole.parent, phone=invalid_phone)
-            self.assertEqual(status, 422)
-            self.assertTrue(invalid_phone not in json.dumps(body))
+            for role in UserRole:
+                with self.subTest(role=role):
+                    role_fields = ({
+                        "id_photos": True,
+                        "bank_account_name": "Test Account",
+                        "bank_name": "Test Bank",
+                        "bank_account_number": "001234567890",
+                        "bank_nominee_name": "Test Nominee",
+                        "bank_nominee_phone": "9812345678",
+                    } if role == UserRole.other else {})
+                    _, status, body = self._register(client, f"required-phone-{role.value}", role, **role_fields)
+                    self.assertEqual(status, 422)
+                    self.assertIn("phone", json.dumps(body).lower())
+                    self.assertNotIn(invalid_phone, json.dumps(body))
+                    _, status, body = self._register(client, f"invalid-phone-{role.value}", role,
+                                                     phone=invalid_phone, **role_fields)
+                    self.assertEqual(status, 422)
+                    self.assertIn("phone", json.dumps(body).lower())
+                    self.assertNotIn(invalid_phone, json.dumps(body))
             required_email, status, body = self._register(client, "required-phone-valid", UserRole.parent,
                                                            phone="+12025550123")
             self.assertEqual(status, 201, body)
+            nepal_email, status, body = self._register(client, "required-phone-nepal", UserRole.student,
+                                                         phone="9812-345678")
+            self.assertEqual(status, 201, body)
         required_stored = self._sql("SELECT phone FROM users WHERE email = :e", e=required_email)[0][0]
         self.assertTrue(required_stored == "+12025550123")
+        nepal_stored = self._sql("SELECT phone FROM users WHERE email = :e", e=nepal_email)[0][0]
+        self.assertEqual(nepal_stored, "9812345678")
 
         status, updated = self.student_a.json("PATCH", "/auth/me", json_body={"phone": " 9812-345678 "})
         self.assertEqual(status, 200)

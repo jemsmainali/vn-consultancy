@@ -28,7 +28,7 @@ const COURSE_LEVELS = ["Bachelor's", "Master's", 'PhD', 'Diploma', 'Language Cou
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const REQUIRE_ID_PHOTOS = import.meta.env.VITE_REQUIRE_ID_PHOTOS === 'true'
-const REQUIRE_PHONE = import.meta.env.VITE_REQUIRE_PHONE === 'true'
+const REQUIRE_PHONE = import.meta.env.VITE_REQUIRE_PHONE !== 'false'
 const NEPAL_PHONE = /^(?:9[78][0-9]{8}|\+9779[78][0-9]{8})$/
 const INTERNATIONAL_PHONE = /^\+[1-9][0-9]{6,14}$/
 const normalizePhone = (value) => {
@@ -65,6 +65,7 @@ export default function Register() {
   const [idFront, setIdFront] = useState(null)
   const [idBack, setIdBack] = useState(null)
   const [idErr, setIdErr] = useState({ front: '', back: '' })
+  const [phoneError, setPhoneError] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
@@ -139,8 +140,9 @@ export default function Register() {
     if (busy) return
     if (!agreed) { setErr('Please accept the Terms and Conditions to continue.'); return }
     if (!photo) { setErr('Please upload a profile photo.'); return }
-    if (f.phone.trim() && !normalizePhone(f.phone)) { setErr('Enter a valid phone number.'); return }
-    if (REQUIRE_PHONE && !f.phone.trim()) { setErr('Enter your phone number.'); return }
+    if (REQUIRE_PHONE && !f.phone.trim()) { setPhoneError('Enter your phone number.'); return }
+    if (f.phone.trim() && !normalizePhone(f.phone)) { setPhoneError('Enter a valid phone number.'); return }
+    setPhoneError('')
     if (showSignupIdPhotos && (!idFront || !idBack)) { setErr('Please upload both the front and the back of your citizenship / National ID card.'); return }
     if (bankDetailsVisible) {
       const accountName = f.bank_account_name.trim().replace(/\s+/g, ' ')
@@ -321,8 +323,11 @@ export default function Register() {
             <AuthField label="Citizenship / Nationality">
               <input className="auth-input" required placeholder="e.g. Nepali" value={f.citizenship} onChange={set('citizenship')} />
             </AuthField>
-            <AuthField label="Phone number" hint="Use your own active number." optional={!REQUIRE_PHONE}>
-              <input className="auth-input" type="tel" inputMode="tel" autoComplete="tel" required={REQUIRE_PHONE} placeholder="e.g. 9812345678 or +9779812345678" value={f.phone} onChange={set('phone')} />
+            <AuthField label="Phone number" hint="Use your own active number." error={phoneError}>
+              <input className="auth-input" type="tel" inputMode="tel" autoComplete="tel" required={REQUIRE_PHONE} placeholder="e.g. 9812345678 or +9779812345678" value={f.phone} onChange={(e) => { set('phone')(e); setPhoneError('') }} onBlur={(e) => {
+                if (REQUIRE_PHONE && !e.target.value.trim()) setPhoneError('Enter your phone number.')
+                else if (e.target.value.trim() && !normalizePhone(e.target.value)) setPhoneError('Enter a valid phone number.')
+              }} />
             </AuthField>
             <AuthField label="Referred by" hint="Name of the person or agent who told you about VN Group." optional span>
               <input className="auth-input" autoComplete="off" maxLength={150} placeholder="Leave blank if nobody referred you" value={f.referred_by} onChange={set('referred_by')} />
