@@ -18,6 +18,11 @@ class UserRole(str, enum.Enum):
     agent = "agent"
 
 
+# Every non-student account type that can be required to provide ID photos.
+ROLES_REQUIRING_ID = frozenset(role for role in UserRole if role != UserRole.student)
+ROLES_ALWAYS_REQUIRING_ID = {UserRole.other}
+
+
 class User(Base):
     __tablename__ = "users"
     # One account per address whatever its letter case (migration b7e3f9a1c2d4).
@@ -41,10 +46,15 @@ class User(Base):
     target_country: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     parent_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     parent_phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     parent_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     profile_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Citizenship / National ID card photos collected at sign-up (private storage, staff-only viewing).
+    id_front_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    id_back_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    referred_by: Mapped[str | None] = mapped_column(String(150), nullable=True)
 
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -56,6 +66,18 @@ class User(Base):
     sessions_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @property
+    def has_id_photos(self) -> bool:
+        return bool(self.id_front_image and self.id_back_image)
+
+    @property
+    def has_id_front(self) -> bool:
+        return bool(self.id_front_image)
+
+    @property
+    def has_id_back(self) -> bool:
+        return bool(self.id_back_image)
 
     @property
     def status(self) -> str:

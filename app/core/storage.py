@@ -51,6 +51,13 @@ class LocalStorage:
     async def exists(self, subfolder: str, name: str) -> bool:
         return os.path.isfile(self._path(subfolder, name))
 
+    async def read(self, subfolder: str, name: str) -> bytes:
+        path = self._path(subfolder, name)
+        if not os.path.isfile(path):
+            raise StorageMissing(name)
+        with open(path, "rb") as f:
+            return f.read()
+
     async def delete(self, subfolder: str, name: str) -> None:
         path = self._path(subfolder, name)
         if os.path.isfile(path):
@@ -105,6 +112,16 @@ class R2Storage:
             if _is_not_found(exc):
                 return False
             logger.error("Storage lookup failed (%s) in %s", type(exc).__name__, subfolder)
+            raise
+
+    async def read(self, subfolder: str, name: str) -> bytes:
+        try:
+            obj = await asyncio.to_thread(self.client.get_object, Bucket=self.bucket, Key=self._key(subfolder, name))
+            return await asyncio.to_thread(obj["Body"].read)
+        except Exception as exc:
+            if _is_not_found(exc):
+                raise StorageMissing(name) from None
+            logger.error("Storage read failed (%s) in %s", type(exc).__name__, subfolder)
             raise
 
     async def delete(self, subfolder: str, name: str) -> None:

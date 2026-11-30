@@ -15,8 +15,9 @@ const ROLES = [
   { value: 'consultancy_staff', label: 'VN Group Staff' },
 ]
 const ROLES_REQUIRING_BANK_DETAILS = new Set(['other']) // keep in sync with app/schemas/user.py
-const BANK_FIELDS = ['bank_account_name', 'bank_name', 'bank_account_number', 'bank_nominee_name']
-const EMPTY_BANK = { bank_account_name: '', bank_name: '', bank_account_number: '', bank_nominee_name: '' }
+const BANK_FIELDS = ['bank_account_name', 'bank_name', 'bank_account_number', 'bank_nominee_name', 'bank_nominee_phone']
+const EMPTY_BANK = { bank_account_name: '', bank_name: '', bank_account_number: '', bank_nominee_name: '', bank_nominee_phone: '' }
+const NOMINEE_PHONE = /^\+?\d{7,15}$/ // must match app/schemas/user.py's NOMINEE_PHONE_PATTERN
 const BANK_PERSON_NAME = /^[\p{L}\p{N} .,'&()\-]+$/u
 const BANK_ACCOUNT_NUMBER_MIN_LENGTH = 8
 const BANK_ACCOUNT_NUMBER_MAX_LENGTH = 24
@@ -25,8 +26,15 @@ const GENDERS = ['Male', 'Female', 'Other']
 
 const COURSE_LEVELS = ["Bachelor's", "Master's", 'PhD', 'Diploma', 'Language Course', 'Other']
 
-const MAX_PHOTO_MB = 10 // keep in sync with backend MAX_UPLOAD_MB
-const NID_PATTERN = /^\d{10}$/ // must match app/schemas/user.py's NID_PATTERN exactly
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const REQUIRE_ID_PHOTOS = import.meta.env.VITE_REQUIRE_ID_PHOTOS === 'true'
+const REQUIRE_PHONE = import.meta.env.VITE_REQUIRE_PHONE !== 'false'
+const NEPAL_PHONE = /^(?:9[78][0-9]{8}|\+9779[78][0-9]{8})$/
+const INTERNATIONAL_PHONE = /^\+[1-9][0-9]{6,14}$/
+const normalizePhone = (value) => {
+  const phone = value.trim().replace(/[ -]/g, '')
+  return phone && (NEPAL_PHONE.test(phone) || INTERNATIONAL_PHONE.test(phone)) ? phone : ''
+}
 
 function Section({ title, description, children, ...props }) {
   return (
@@ -44,7 +52,7 @@ export default function Register() {
   const nav = useNavigate()
   const [f, setF] = useState({
     full_name: '', email: '', password: '', role: 'student',
-    national_id: '', date_of_birth: '', gender: '', citizenship: '', passport_number: '',
+    date_of_birth: '', gender: '', citizenship: '', phone: '', referred_by: '',
     target_course_level: '', target_field: '', target_country: '',
     parent_name: '', parent_phone: '', parent_email: '',
     ...EMPTY_BANK,
@@ -54,6 +62,10 @@ export default function Register() {
   const [photo, setPhoto] = useState(null)
   const [preview, setPreview] = useState(null)
   const [photoErr, setPhotoErr] = useState('')
+  const [idFront, setIdFront] = useState(null)
+  const [idBack, setIdBack] = useState(null)
+  const [idErr, setIdErr] = useState({ front: '', back: '' })
+  const [phoneError, setPhoneError] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
@@ -62,6 +74,7 @@ export default function Register() {
   const [bankFieldErrors, setBankFieldErrors] = useState({})
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const bankDetailsVisible = ROLES_REQUIRING_BANK_DETAILS.has(f.role)
+  const showSignupIdPhotos = f.role === 'other' || (REQUIRE_ID_PHOTOS && f.role !== 'student')
 
   useEffect(() => {
     const previousTitle = document.title
@@ -81,20 +94,26 @@ export default function Register() {
     setBankFieldErrors({})
   }
 
-  const setNationalId = (e) => {
-    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10)
-    setF({ ...f, national_id: digitsOnly })
+  const onIdPhoto = (side) => (e) => {
+    const file = e.target.files?.[0]
+    const setSide = side === 'front' ? setIdFront : setIdBack
+    const fail = (msg) => { setIdErr((v) => ({ ...v, [side]: msg })); setSide(null); e.target.value = '' }
+    setIdErr((v) => ({ ...v, [side]: '' }))
+    if (!file) { setSide(null); return }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return fail('Photo must be JPEG, PNG or WebP.')
+    if (file.size > MAX_IMAGE_BYTES) return fail('Each photo must be 5 MB or smaller.')
+    setSide(file)
   }
 
   const onPhoto = (e) => {
     const file = e.target.files?.[0]
     setPhotoErr('')
     if (!file) { setPhoto(null); setPreview(null); return }
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      setPhotoErr('Profile photo must be a JPEG or PNG image.'); e.target.value = ''; return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPhotoErr('Profile photo must be JPEG, PNG or WebP.'); e.target.value = ''; return
     }
-    if (file.size > MAX_PHOTO_MB * 1024 * 1024) {
-      setPhotoErr(`Profile photo must be under ${MAX_PHOTO_MB}MB.`); e.target.value = ''; return
+    if (file.size > MAX_IMAGE_BYTES) {
+      setPhotoErr('Each photo must be 5 MB or smaller.'); e.target.value = ''; return
     }
     setPhoto(file)
     setPreview(URL.createObjectURL(file))
@@ -121,10 +140,10 @@ export default function Register() {
     if (busy) return
     if (!agreed) { setErr('Please accept the Terms and Conditions to continue.'); return }
     if (!photo) { setErr('Please upload a profile photo.'); return }
-    if (f.national_id && !NID_PATTERN.test(f.national_id)) {
-      setErr('National ID must be exactly 10 digits — the number on your National ID Card.')
-      return
-    }
+    if (REQUIRE_PHONE && !f.phone.trim()) { setPhoneError('Enter your phone number.'); return }
+    if (f.phone.trim() && !normalizePhone(f.phone)) { setPhoneError('Enter a valid phone number.'); return }
+    setPhoneError('')
+    if (showSignupIdPhotos && (!idFront || !idBack)) { setErr('Please upload both the front and the back of your citizenship / National ID card.'); return }
     if (bankDetailsVisible) {
       const accountName = f.bank_account_name.trim().replace(/\s+/g, ' ')
       const nomineeName = f.bank_nominee_name.trim().replace(/\s+/g, ' ')
@@ -141,6 +160,9 @@ export default function Register() {
       if (accountNameError) nextErrors.bank_account_name = accountNameError
       const nomineeNameError = personNameError(nomineeName, 'Nominee name')
       if (nomineeNameError) nextErrors.bank_nominee_name = nomineeNameError
+      const nomineePhone = f.bank_nominee_phone.replace(/[ -]/g, '')
+      if (!nomineePhone) nextErrors.bank_nominee_phone = 'Enter the nominee phone number.'
+      else if (!NOMINEE_PHONE.test(nomineePhone)) nextErrors.bank_nominee_phone = 'Enter a valid phone number (7 to 15 digits, optionally starting with +).'
       if (!name) nextErrors.bank_name = 'Enter the bank name.'
       else if (name.length < 2 || name.length > 100) nextErrors.bank_name = 'Bank name must be 2 to 100 characters.'
       else if (!/^[\p{L}\p{N} .&()\-]+$/u.test(name)) nextErrors.bank_name = 'Use letters, numbers, spaces, periods, ampersands, hyphens, and parentheses only.'
@@ -164,12 +186,13 @@ export default function Register() {
       formData.append('email', f.email)
       formData.append('password', f.password)
       formData.append('role', f.role)
-      if (f.national_id) formData.append('national_id', f.national_id)
+      const phone = normalizePhone(f.phone)
+      if (phone) formData.append('phone', phone)
       formData.append('date_of_birth', f.date_of_birth)
       formData.append('gender', f.gender)
       formData.append('citizenship', f.citizenship)
       formData.append('terms_accepted', 'true')
-      if (f.passport_number) formData.append('passport_number', f.passport_number)
+      if (f.referred_by.trim()) formData.append('referred_by', f.referred_by.trim())
       if (f.role === 'student') {
         if (f.target_course_level) formData.append('target_course_level', f.target_course_level)
         if (f.target_field) formData.append('target_field', f.target_field)
@@ -180,6 +203,7 @@ export default function Register() {
         formData.append('bank_name', f.bank_name.trim())
         formData.append('bank_account_number', f.bank_account_number.replace(/[ -]/g, ''))
         formData.append('bank_nominee_name', f.bank_nominee_name.trim().replace(/\s+/g, ' '))
+        formData.append('bank_nominee_phone', f.bank_nominee_phone.replace(/[ -]/g, ''))
       }
       if (showParent) {
         if (f.parent_name) formData.append('parent_name', f.parent_name)
@@ -187,6 +211,8 @@ export default function Register() {
         if (f.parent_email) formData.append('parent_email', f.parent_email)
       }
       formData.append('photo', photo)
+      if (showSignupIdPhotos && idFront) formData.append('id_front', idFront)
+      if (showSignupIdPhotos && idBack) formData.append('id_back', idBack)
 
       await api('/auth/register', { method: 'POST', body: formData })
       setF((value) => ({ ...value, ...EMPTY_BANK }))
@@ -235,12 +261,12 @@ export default function Register() {
             </div>
             <div className="auth-photo-body">
               <p className="auth-label" id="photo-label">Profile photo</p>
-              <p className="auth-hint" id="photo-hint">A clear, front-facing photo. JPEG or PNG, up to {MAX_PHOTO_MB}MB.</p>
+              <p className="auth-hint" id="photo-hint">JPEG, PNG or WebP. Each photo must be 5 MB or smaller.</p>
               <div className="auth-photo-actions">
                 <label className="auth-upload-btn">
                   <input
                     type="file"
-                    accept="image/jpeg,image/png"
+                    accept="image/jpeg,image/png,image/webp"
                     required
                     onChange={onPhoto}
                     className="sr-only"
@@ -297,27 +323,44 @@ export default function Register() {
             <AuthField label="Citizenship / Nationality">
               <input className="auth-input" required placeholder="e.g. Nepali" value={f.citizenship} onChange={set('citizenship')} />
             </AuthField>
-            <AuthField label="Passport number" optional>
-              <input className="auth-input" autoComplete="off" value={f.passport_number} onChange={set('passport_number')} />
+            <AuthField label="Phone number" hint="Use your own active number." error={phoneError}>
+              <input className="auth-input" type="tel" inputMode="tel" autoComplete="tel" required={REQUIRE_PHONE} placeholder="e.g. 9812345678 or +9779812345678" value={f.phone} onChange={(e) => { set('phone')(e); setPhoneError('') }} onBlur={(e) => {
+                if (REQUIRE_PHONE && !e.target.value.trim()) setPhoneError('Enter your phone number.')
+                else if (e.target.value.trim() && !normalizePhone(e.target.value)) setPhoneError('Enter a valid phone number.')
+              }} />
             </AuthField>
-            <AuthField
-              label="National ID Card number"
-              hint="The 10-digit number on your National ID Card (not the old citizenship certificate number)."
-              optional
-              span
-            >
-              <input
-                className="auth-input"
-                value={f.national_id}
-                onChange={setNationalId}
-                inputMode="numeric"
-                maxLength={10}
-                autoComplete="off"
-                placeholder="e.g. 1234567890"
-              />
+            <AuthField label="Referred by" hint="Name of the person or agent who told you about VN Group." optional span>
+              <input className="auth-input" autoComplete="off" maxLength={150} placeholder="Leave blank if nobody referred you" value={f.referred_by} onChange={set('referred_by')} />
             </AuthField>
           </div>
         </Section>
+
+        {showSignupIdPhotos && <Section title="Identity documents" description="Photos of your citizenship certificate or National ID card. Only VN Group staff can view them.">
+          <div className="auth-grid">
+            {[['front', 'Front side', idFront], ['back', 'Back side', idBack]].map(([side, label, file]) => (
+              <div key={side} className="auth-id-upload">
+              <p className="auth-label" id={`id-${side}-label`}>Citizenship / National ID - {label === 'Front side' ? 'front' : 'back'}</p>
+                <label className="auth-upload-btn">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    required={showSignupIdPhotos}
+                    onChange={onIdPhoto(side)}
+                    className="sr-only"
+                    aria-labelledby={`id-${side}-label id-${side}-text`}
+                    aria-describedby={idErr[side] ? `id-${side}-error` : undefined}
+                    aria-invalid={idErr[side] ? true : undefined}
+                  />
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5M4 13.5v1A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5v-1" /></svg>
+                  <span id={`id-${side}-text`}>{file ? 'Change photo' : `Upload ${side}`}</span>
+                </label>
+                {file && <span className="auth-photo-name" title={file.name}>{file.name}</span>}
+                {idErr[side] && <p id={`id-${side}-error`} className="auth-field-error" role="alert">{idErr[side]}</p>}
+              </div>
+            ))}
+            <p className="auth-hint auth-field--span">JPEG, PNG or WebP. Each photo must be 5 MB or smaller. Make sure all four corners and the text are clear.</p>
+          </div>
+        </Section>}
 
         {bankDetailsVisible && (
           <Section title="Bank details" description="Required for this account type.">
@@ -333,6 +376,9 @@ export default function Register() {
               </AuthField>
               <AuthField label="Nominee name" hint="The nominee registered on this bank account." error={bankFieldErrors.bank_nominee_name} span>
                 <input className="auth-input" type="text" required autoComplete="off" maxLength={100} placeholder="e.g. Hari Sharma" value={f.bank_nominee_name} onChange={setBankField('bank_nominee_name')} />
+              </AuthField>
+              <AuthField label="Nominee phone number" hint="A number we can reach your nominee on, e.g. +9779812345678." error={bankFieldErrors.bank_nominee_phone} span>
+                <input className="auth-input" type="tel" inputMode="tel" required autoComplete="off" maxLength={20} placeholder="e.g. 9812345678" value={f.bank_nominee_phone} onChange={setBankField('bank_nominee_phone')} />
               </AuthField>
               <p className="auth-secure-note auth-field--span">
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="4" y="8.5" width="12" height="8" rx="1.5"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5M10 11.5v2"/></svg>

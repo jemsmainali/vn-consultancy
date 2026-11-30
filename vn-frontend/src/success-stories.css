@@ -1,0 +1,46 @@
+/* Success stories: card carousel (3 / 2 / 1 per view) with slide + fade animation. */
+.story-carousel { position: relative; }
+.story-viewport { overflow: hidden; padding: 14px 0 10px; }
+.story-track { display: flex; align-items: flex-start; margin: 0; padding: 0; list-style: none; transition: transform .8s cubic-bezier(.22, .7, .2, 1); }
+.story-slide { flex: 0 0 33.333%; min-width: 0; padding: 0 12px; opacity: .35; transform: scale(.96); transition: opacity .7s ease, transform .7s cubic-bezier(.22, .7, .2, 1); }
+.story-slide.is-visible { opacity: 1; transform: none; }
+.story-slide.is-visible:nth-child(3n + 2) { transition-delay: .08s; }
+.story-slide.is-visible:nth-child(3n) { transition-delay: .16s; }
+
+.story-card { position: relative; display: flex; flex-direction: column; align-items: center; overflow: hidden; padding: 18px 18px 22px; border: 1px solid #1025441a; border-radius: 18px; background: #fff; box-shadow: 0 14px 34px -20px #10254466; text-align: center; transition: transform .4s cubic-bezier(.2, .7, .2, 1), box-shadow .4s ease, border-color .4s ease; }
+.story-card::after { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px #c9a45c; opacity: 0; transition: opacity .4s ease; content: ""; pointer-events: none; }
+@media (hover: hover) {
+  .story-card:hover { transform: translateY(-8px); box-shadow: 0 28px 46px -22px #10254488; }
+  .story-card:hover::after { opacity: 1; }
+}
+.story-poster { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 12px; background: #eef2f8; cursor: zoom-in; }
+.story-poster img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
+@media (hover: hover) { .story-poster:hover img { transform: scale(1.04); } }
+.story-name { margin: 14px 0 2px; color: #102544; font-size: 18px; font-weight: 700; transition: color .3s ease; }
+.story-detail { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: #80602e; font-size: 14px; font-weight: 600; }
+.story-check { width: 18px; height: 18px; flex: none; transition: transform .4s cubic-bezier(.3, 1.6, .5, 1); }
+@media (hover: hover) { .story-card:hover .story-check { transform: scale(1.25) rotate(-8deg); } }
+.story-line { margin: 10px 0 0; color: #3b475a; font-size: 14.5px; line-height: 1.55; }
+
+/* Round-photo card: navy-to-gold band with the student's photo overlapping it. */
+.story-card--quote { padding: 0 20px 24px; }
+.story-card--quote::before { align-self: stretch; height: 74px; margin: 0 -20px; background: linear-gradient(115deg, #102544 0%, #1b3a6b 55%, #c9a45c 130%); background-size: 160% 100%; transition: background-position .8s ease; content: ""; }
+@media (hover: hover) { .story-card--quote:hover::before { background-position: 100% 0; } }
+.story-avatar-button { position: relative; margin-top: -50px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: zoom-in; transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+@media (hover: hover) { .story-card:hover .story-avatar-button { transform: scale(1.1); } }
+.story-avatar { display: block; width: 100px; height: 100px; border: 4px solid #fff; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #c9a45c, 0 10px 22px -8px #10254488; }
+.story-card--quote .story-name { margin-top: 12px; }
+.story-card--quote blockquote { margin: 14px 0 0; color: #3b475a; font-size: 15px; line-height: 1.6; }
+.story-card--quote blockquote::before { display: block; color: #c9a45c; font-family: Georgia, serif; font-size: 44px; line-height: .8; content: "C"; }
+
+.story-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+.story-dots button { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 99px; background: #c8d0dd; cursor: pointer; transition: width .3s ease, background-color .3s ease; }
+.story-dots button.is-active { width: 26px; background: #c9a45c; }
+.story-dots button:focus-visible { outline: 3px solid #75521b; outline-offset: 3px; }
+.story-foot { margin: 18px 0 0; text-align: center; }
+
+@media (max-width: 640px) { .story-slide { padding: 0 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .story-track, .story-slide, .story-card, .story-poster img, .story-dots button { transition: none; }
+  .story-slide { opacity: 1; transform: none; }
+}

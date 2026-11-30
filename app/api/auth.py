@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from app.core.config import settings
 from app.core.bank_data import encrypt_bank_account_number
+from app.core.id_files import decrypt_id_file
 from app.core.database import get_db
 from app.core import login_throttle
 from app.core.email_check import email_can_receive_mail
@@ -28,7 +29,7 @@ from app.core.security import (
     decode_token,
     hash_token,
 )
-from app.models.user import User, UserRole
+from app.models.user import User, UserRole, ROLES_ALWAYS_REQUIRING_ID, ROLES_REQUIRING_ID
 from app.models.otp import EmailOTP
 from app.models.revoked_token import RevokedToken
 from app.models.email_verification import EmailVerificationToken
@@ -43,7 +44,7 @@ from app.schemas.user import (
 from app.schemas.token import TokenPair
 from app.api.deps import get_current_user, get_signed_in_user, require_role, session_is_revoked
 from app.core.storage import StorageMissing, get_storage, guess_media_type
-from app.utils.file_validation import validate_and_save_upload
+from app.utils.file_validation import MAX_IMAGE_UPLOAD_BYTES, validate_and_save_upload
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 limiter = Limiter(key_func=client_ip)
@@ -53,7 +54,7 @@ ROLES_AWAITING_APPROVAL_AT_SIGNUP = (UserRole.principal, UserRole.agent)
 # Staff can approve or reject these. consultancy_staff stays for staff accounts created before STAFF_EMAILS.
 ROLES_NEEDING_APPROVAL = (*ROLES_AWAITING_APPROVAL_AT_SIGNUP, UserRole.consultancy_staff)
 RESEND_COOLDOWN_SECONDS = 60
-PROFILE_PHOTO_MIMES = ["image/jpeg", "image/png"]
+PROFILE_PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"]
 USER_LIST_PAGE_SIZE = 20
 
 
@@ -165,6 +166,10 @@ async def _remove_profile_photo(stored_filename: str) -> None:
     await get_storage().delete("profile_photos", stored_filename)
 
 
+async def _remove_id_photo(stored_filename: str) -> None:
+    await get_storage().delete("id_documents", stored_filename)
+
+
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("5/minute")
 async def register(
@@ -173,6 +178,7 @@ async def register(
     email: str = Form(...),
     password: str = Form(...),
     role: UserRole = Form(UserRole.student),
+    phone: str | None = Form(None),
     invite_code: str | None = Form(None),
     national_id: str | None = Form(None),
     date_of_birth: str = Form(...),
@@ -189,16 +195,29 @@ async def register(
     bank_name: str | None = Form(None),
     bank_account_number: str | None = Form(None),
     bank_nominee_name: str | None = Form(None),
+    bank_nominee_phone: str | None = Form(None),
+    referred_by: str | None = Form(None),
     terms_accepted: bool = Form(...),
     photo: UploadFile = File(...),
+    id_front: UploadFile | None = File(None),
+    id_back: UploadFile | None = File(None),
     db: AsyncSession = Depends(get_db),
 ):
+    require_id_photos = role in ROLES_ALWAYS_REQUIRING_ID or (
+        settings.REQUIRE_ID_PHOTOS_FOR_NON_STUDENTS and role in ROLES_REQUIRING_ID
+    )
+    if require_id_photos:
+        for field_name, upload in (("id_front", id_front), ("id_back", id_back)):
+            if upload is None:
+                raise HTTPException(422, f"{field_name} is required.")
+
     try:
         payload = UserCreate(
             full_name=full_name,
             email=email,
             password=password,
             role=role,
+            phone=phone,
             invite_code=invite_code,
             national_id=national_id,
             date_of_birth=date_of_birth,
@@ -215,6 +234,8 @@ async def register(
             bank_name=bank_name,
             bank_account_number=bank_account_number,
             bank_nominee_name=bank_nominee_name,
+            bank_nominee_phone=bank_nominee_phone,
+            referred_by=referred_by,
             terms_accepted=terms_accepted,
         )
     except ValidationError as e:
@@ -248,9 +269,36 @@ async def register(
             "account_number_encrypted": encrypted_account_number,
             "account_last4": payload.bank_account_number[-4:],
             "nominee_name": payload.bank_nominee_name,
+            "nominee_phone": payload.bank_nominee_phone,
         }
 
-    saved = await validate_and_save_upload(photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES)
+    saved = await validate_and_save_upload(
+        photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES,
+        max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+        reencode_image=True,
+    )
+    saved_ids: dict[str, dict] = {}
+    try:
+        for side, upload in (("front", id_front), ("back", id_back)):
+            if upload is not None:
+                saved_ids[side] = await validate_and_save_upload(
+                    upload, subfolder="id_documents", allowed_mimes=PROFILE_PHOTO_MIMES,
+                    max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+                    reencode_image=True, encrypt_at_rest=True,
+                )
+    except Exception:
+        # A bad ID photo: don't leave the files already stored for this attempt behind.
+        await _remove_profile_photo(saved["stored_filename"])
+        for item in saved_ids.values():
+            await _remove_id_photo(item["stored_filename"])
+        raise
+    saved_id_names = {side: item["stored_filename"] for side, item in saved_ids.items()}
+
+    async def discard_new_uploads() -> None:
+        await _remove_profile_photo(saved["stored_filename"])
+        for name in saved_id_names:
+            await _remove_id_photo(name)
+
     try:
         hashed_password = hash_password(payload.password)  # done on every path, so timing doesn't reveal duplicates
 
@@ -259,6 +307,7 @@ async def register(
             # Never confirmed, so it can't have been used: whoever registers again with this address
             # (most likely its real owner) replaces it. This stops a stranger holding someone else's email.
             old_photo = existing.profile_image
+            old_ids = [existing.id_front_image, existing.id_back_image]
             try:
                 await _clear_verification(db, existing)
                 await db.delete(existing)
@@ -266,13 +315,16 @@ async def register(
                 existing = None
                 if old_photo:
                     await _remove_profile_photo(old_photo)
+                for old_id in old_ids:
+                    if old_id:
+                        await _remove_id_photo(old_id)
             except IntegrityError:
                 await db.rollback()
         nid_taken = bool(payload.national_id) and (
             await db.execute(select(User.id).where(User.national_id == payload.national_id))
         ).first() is not None
         if existing or nid_taken:
-            await _remove_profile_photo(saved["stored_filename"])
+            await discard_new_uploads()
             return RegisterResponse(message=REGISTER_MESSAGE)
 
         user = User(
@@ -289,9 +341,13 @@ async def register(
             target_field=payload.target_field,
             target_country=payload.target_country,
             parent_name=payload.parent_name,
+            phone=payload.phone,
             parent_phone=payload.parent_phone,
             parent_email=payload.parent_email,
             profile_image=saved["stored_filename"],
+            id_front_image=saved_id_names.get("front"),
+            id_back_image=saved_id_names.get("back"),
+            referred_by=payload.referred_by,
             terms_accepted_at=datetime.now(timezone.utc),
             is_verified=False,
             is_approved=payload.role not in ROLES_AWAITING_APPROVAL_AT_SIGNUP,
@@ -305,12 +361,12 @@ async def register(
         except IntegrityError:
             # A simultaneous sign-up took the same email or National ID first.
             await db.rollback()
-            await _remove_profile_photo(saved["stored_filename"])
+            await discard_new_uploads()
             return RegisterResponse(message=REGISTER_MESSAGE)
         await db.refresh(user)
     except Exception:
-        # Don't leave the uploaded photo behind if the account could not be created.
-        await _remove_profile_photo(saved["stored_filename"])
+        # Don't leave the uploaded photos behind if the account could not be created.
+        await discard_new_uploads()
         raise
 
     await issue_verification(db, user)
@@ -739,6 +795,56 @@ async def update_me(
     return current_user
 
 
+_PRIVATE_IMAGE_HEADERS = {
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "sandbox; default-src 'none'",
+}
+
+
+@router.get("/me/id-photo/{side}")
+async def get_my_id_photo(side: str, current_user: User = Depends(get_current_user)):
+    if side not in ("front", "back"):
+        raise HTTPException(404, "Not found")
+    stored = current_user.id_front_image if side == "front" else current_user.id_back_image
+    if not stored:
+        raise HTTPException(404, "No ID photo on file")
+    try:
+        content = decrypt_id_file(await get_storage().read("id_documents", stored))
+        return Response(content=content, media_type=guess_media_type(stored) or "image/jpeg", headers=_PRIVATE_IMAGE_HEADERS)
+    except StorageMissing:
+        raise HTTPException(404, "ID photo file is missing on the server")
+
+
+@router.post("/me/id-photo/{side}", response_model=UserOut)
+async def update_my_id_photo(
+    side: str,
+    photo: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if side not in ("front", "back"):
+        raise HTTPException(404, "Not found")
+    saved = await validate_and_save_upload(
+        photo, subfolder="id_documents", allowed_mimes=PROFILE_PHOTO_MIMES,
+        max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+        reencode_image=True, encrypt_at_rest=True,
+    )
+    field = "id_front_image" if side == "front" else "id_back_image"
+    old_name = getattr(current_user, field)
+    setattr(current_user, field, saved["stored_filename"])
+    try:
+        await db.commit()
+        await db.refresh(current_user)
+    except Exception:
+        await db.rollback()
+        await _remove_id_photo(saved["stored_filename"])
+        raise
+    if old_name:
+        await _remove_id_photo(old_name)
+    return current_user
+
+
 @router.get("/me/photo")
 async def get_my_photo(current_user: User = Depends(get_current_user)):
     if not current_user.profile_image:
@@ -759,7 +865,11 @@ async def update_my_photo(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    saved = await validate_and_save_upload(photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES)
+    saved = await validate_and_save_upload(
+        photo, subfolder="profile_photos", allowed_mimes=PROFILE_PHOTO_MIMES,
+        max_bytes=MAX_IMAGE_UPLOAD_BYTES, too_large_status=413, safe_image_errors=True,
+        reencode_image=True,
+    )
 
     old_filename = current_user.profile_image
     current_user.profile_image = saved["stored_filename"]
@@ -770,3 +880,26 @@ async def update_my_photo(
         await get_storage().delete("profile_photos", old_filename)
 
     return current_user
+
+
+@router.get("/{user_id}/id-photo/{side}")
+async def get_user_id_photo(
+    user_id: uuid.UUID,
+    side: str,
+    current_user: User = Depends(require_role(UserRole.consultancy_staff)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Staff-only: the citizenship / National ID card photo (front or back) a person uploaded."""
+    if side not in ("front", "back"):
+        raise HTTPException(404, "Not found")
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    stored = (user.id_front_image if side == "front" else user.id_back_image) if user else None
+    if not stored:
+        raise HTTPException(404, "No ID photo on file")
+    db.add(AuditLog(actor_id=current_user.id, action="id_photo_viewed", target_id=user.id, detail=side))
+    await db.commit()
+    try:
+        content = decrypt_id_file(await get_storage().read("id_documents", stored))
+        return Response(content=content, media_type=guess_media_type(stored) or "image/jpeg", headers=_PRIVATE_IMAGE_HEADERS)
+    except StorageMissing:
+        raise HTTPException(404, "ID photo file is missing on the server")

@@ -13,10 +13,12 @@ import Counsellors from './components/home/Counsellors'
 import FAQ from './components/home/FAQ'
 import JourneyGallery from './components/home/JourneyGallery'
 import CountUp from './components/home/CountUp'
+import { SafetyNotice, VisitUs } from './components/home/TrustSections'
 import CountryFlag from './components/CountryFlag'
 import { destinationByName, destinationPath } from './data/destinations/registry'
 import { gsap } from './components/home/sectionMotion'
 import './home-hero.css'
+import './trust.css'
 
 const hero = siteContent.home.hero
 const foundedYear = siteContent.brand.foundedYear
@@ -25,7 +27,7 @@ const visibleCountryName = (country) => country.name === 'United States' ? 'USA'
 const popularCountries = hero.rotatingCountries
   .map((name) => siteContent.home.countries.find((country) => country.name === name))
   .filter(Boolean)
-  .slice(0, 6)
+  .slice(0, 7)
 
 function HeroCountry({ country, index }) {
   const guide = destinationByName(country.name)
@@ -130,6 +132,8 @@ export default function HomePage() {
     <JourneyGallery />
     <Counsellors />
     <FAQ />
+    <SafetyNotice />
+    <VisitUs />
     <EnquirySection />
   </div>
 }

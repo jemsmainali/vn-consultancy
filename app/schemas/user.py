@@ -5,9 +5,13 @@ from typing import Optional
 
 from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator, model_validator
 
+from app.core.config import settings
 from app.models.user import UserRole
 
 NID_PATTERN = re.compile(r"^\d{10}$")
+NOMINEE_PHONE_PATTERN = re.compile(r"^\+?\d{7,15}$")
+NEPAL_PHONE_PATTERN = re.compile(r"^(?:9[78][0-9]{8}|\+9779[78][0-9]{8})$")
+INTERNATIONAL_PHONE_PATTERN = re.compile(r"^\+[1-9][0-9]{6,14}$")
 BANK_ACCOUNT_NUMBER_MIN_LENGTH = 8
 BANK_ACCOUNT_NUMBER_MAX_LENGTH = 24
 ROLES_REQUIRING_BANK_DETAILS = frozenset({UserRole.other})
@@ -18,11 +22,14 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     role: UserRole = UserRole.student
+    phone: Optional[str] = Field(default=None, max_length=32, validate_default=True)
     invite_code: Optional[str] = Field(default=None, max_length=100)  # accepted and ignored
     bank_account_name: Optional[str] = Field(default=None, validate_default=True)
     bank_name: Optional[str] = Field(default=None, validate_default=True)
     bank_account_number: Optional[str] = Field(default=None, validate_default=True)
     bank_nominee_name: Optional[str] = Field(default=None, validate_default=True)
+    bank_nominee_phone: Optional[str] = Field(default=None, validate_default=True)
+    referred_by: Optional[str] = Field(default=None, max_length=150)
 
     national_id: Optional[str] = Field(
         default=None,
@@ -49,6 +56,11 @@ class UserCreate(BaseModel):
     def lowercase_email(cls, v: str) -> str:
         # Stored lowercase; the database also enforces one account per address in any case.
         return v.strip().lower()
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def validate_signup_phone(cls, value: str | None) -> str | None:
+        return normalize_phone(value, required=settings.REQUIRE_PHONE_AT_SIGNUP)
 
     @field_validator("bank_account_name", "bank_nominee_name", mode="before")
     @classmethod
@@ -93,6 +105,26 @@ class UserCreate(BaseModel):
             raise ValueError(f"Bank account number must be {BANK_ACCOUNT_NUMBER_MIN_LENGTH} to {BANK_ACCOUNT_NUMBER_MAX_LENGTH} digits.")
         return number
 
+    @field_validator("bank_nominee_phone", mode="before")
+    @classmethod
+    def validate_nominee_phone(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if info.data.get("role", UserRole.student) not in ROLES_REQUIRING_BANK_DETAILS:
+            return None
+        if value is None or not str(value).strip():
+            raise ValueError("Nominee phone number is required.")
+        phone = re.sub(r"[ -]", "", str(value).strip())
+        if not NOMINEE_PHONE_PATTERN.match(phone):
+            raise ValueError("Enter a valid phone number (7 to 15 digits, optionally starting with +).")
+        return phone
+
+    @field_validator("referred_by", mode="before")
+    @classmethod
+    def clean_referred_by(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(str(value).split())
+        return cleaned or None
+
     @field_validator("national_id")
     @classmethod
     def validate_national_id(cls, v: str | None) -> str | None:
@@ -116,6 +148,7 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
+    phone: Optional[str] = Field(default=None, max_length=32)
     gender: Optional[str] = Field(default=None, max_length=20)
     citizenship: Optional[str] = Field(default=None, max_length=100)
     passport_number: Optional[str] = Field(default=None, max_length=50)
@@ -125,6 +158,11 @@ class UserUpdate(BaseModel):
     parent_name: Optional[str] = Field(default=None, max_length=150)
     parent_phone: Optional[str] = Field(default=None, max_length=50)
     parent_email: Optional[EmailStr] = None
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def validate_profile_phone(cls, value: str | None) -> str | None:
+        return normalize_phone(value, required=False)
 
 
 class UserOut(BaseModel):
@@ -145,6 +183,9 @@ class UserOut(BaseModel):
     parent_name: Optional[str] = None
     parent_phone: Optional[str] = None
     parent_email: Optional[EmailStr] = None
+    phone: Optional[str] = None
+    has_id_front: bool = False
+    has_id_back: bool = False
     is_active: bool
     is_verified: bool
     is_approved: bool
@@ -154,6 +195,18 @@ class UserOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+def normalize_phone(value: str | None, *, required: bool) -> str | None:
+    """Normalize the account owner's phone without echoing submitted values in errors."""
+    if value is None or not str(value).strip():
+        if required:
+            raise ValueError("Enter your phone number.")
+        return None
+    phone = re.sub(r"[ -]", "", str(value).strip())
+    if not (NEPAL_PHONE_PATTERN.fullmatch(phone) or INTERNATIONAL_PHONE_PATTERN.fullmatch(phone)):
+        raise ValueError("Enter a valid phone number.")
+    return phone
 
 
 class RegisterResponse(BaseModel):
@@ -180,6 +233,8 @@ class PendingUserOut(BaseModel):
     full_name: str
     email: EmailStr
     role: UserRole
+    has_id_front: bool = False
+    has_id_back: bool = False
     created_at: datetime
 
     class Config:
@@ -193,6 +248,9 @@ class StaffUserOut(BaseModel):
     role: UserRole
     is_active: bool
     is_approved: bool
+    has_id_photos: bool = False
+    has_id_front: bool = False
+    has_id_back: bool = False
     created_at: datetime
 
     class Config:
