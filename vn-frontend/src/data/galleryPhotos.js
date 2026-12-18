@@ -77,7 +77,7 @@ const australiaVisas = [
   'australia',
 ))
 
-const usaVisas = ['Pranish GC', 'Ritika Khatri', 'Sanjeev Tamang', 'Bishal Deula', 'Asmita Aryal', 'Rashmi Shah'].map((student) => poster(
+const usaVisas = ['Pranish GC', 'Ritika Khatri', 'Asmita Aryal', 'Rashmi Shah'].map((student) => poster(
   `visa-usa-${slug(student)}`,
   `${student} — USA student visa granted`,
   `VN Group congratulations poster for ${student} on receiving a USA student visa`,
